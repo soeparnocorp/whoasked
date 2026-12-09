@@ -15,7 +15,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-	title: "Who Asked App",
+	title: "WhoAsked App",
 	description: "powered by SOEPARNO ENTERPRISE Corp.",
 };
 
