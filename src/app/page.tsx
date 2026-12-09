@@ -143,11 +143,10 @@ export default function Home() {
           <Sidebar sessions={sessions} activeId={activeId} onSelect={handleSelect} onNewChat={handleNewChat} onCollapse={() => setCollapsed(true)} onOpenSettings={goSettings} onDeleteSession={handleDelete} onRenameSession={handleRename} />
           <div className="flex flex-col flex-1 min-w-0 h-full bg-white border-r border-zinc-200">
             {/* HEADER SIDEBAR - BENTUK WA, WARNA BBM (putih/item, bukan ijo WA) */}
+            {/* HEADER SIDEBAR - 1 TITIK KIRI doank yang diganti: avatar + WhoAsked + PIN -> cuma tulisan WhoAsked. Ikon kanan TETEP */}
             <div className="flex flex-none items-center gap-3 px-3 py-2.5 bg-white border-b border-zinc-200">
-              <span className="size-9 rounded-full bg-black text-white grid place-items-center font-bold text-[14px] shrink-0">W</span>
               <div className="flex-1 min-w-0">
-                <div className="text-[16px] font-bold leading-none truncate">WhoAsked</div>
-                <div className="text-[11px] text-zinc-500 mt-0.5 truncate">PIN: 2A3B4C5D • Available</div>
+                <div className="text-[18px] font-bold leading-none truncate">WhoAsked</div>
               </div>
               <button className="size-9 grid place-items-center rounded-full hover:bg-zinc-100 shrink-0" title="Status"><Circle size={19} /></button>
               <button onClick={handleNewChat} className="size-9 grid place-items-center rounded-full hover:bg-zinc-100 shrink-0" title="New chat"><ChatCircleText size={19} /></button>
