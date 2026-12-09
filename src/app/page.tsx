@@ -211,7 +211,7 @@ export default function Home() {
         </div>
       )}
       {!collapsed && <div onMouseDown={() => { isDragging.current = true }} className="hidden md:block w-[4px] shrink-0 cursor-col-resize bg-zinc-200 hover:bg-black active:bg-black" />}
-      <div className={`flex-1 flex flex-col min-w-0 min-h-0 relative bg-[#eef0f1] max-md:w-full max-md:!w-full max-md:transition-transform max-md:duration-300 max-md:ease-in-out ${!activeId && !collapsed ? 'max-md:translate-x-full' : 'max-md:translate-x-0'}`}>
+      <div className={`flex-1 flex flex-col min-w-0 min-h-0 relative bg-[#eef0f1] max-md:w-full max-md:!w-full max-md:shrink-0 max-md:transition-transform max-md:duration-300 max-md:ease-out ${activeId && !collapsed ? 'max-md:-translate-x-full' : 'max-md:translate-x-0'}`}>
         <div className="flex flex-none items-center gap-2 px-3 py-2 bg-white border-b border-zinc-200">
           {isMobile && activeId && <button className="size-9 grid place-items-center rounded-full" aria-label="Back" onClick={() => setActiveId('')}><ArrowLeft size={20} weight="bold" /></button>}
           <span className="size-9 rounded-full bg-zinc-200 grid place-items-center font-bold text-[13px]">{activeTitle.slice(0, 1).toUpperCase()}</span>
