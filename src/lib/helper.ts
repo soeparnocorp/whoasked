@@ -1,5 +1,5 @@
-const USERS = 'session'
-const KEY = 'value'
+const USERS = 'users-session'
+const KEY = 'users-value'
 
 export function getSession(): string | null {
   try {
@@ -15,14 +15,14 @@ export function broadcastSession(value: string) {
   } catch {}
 
   try {
-    const bc = new BroadcastChannel(USERS)
+    const bc = new BroadcastUsers(USERS)
     bc.postMessage({ type: 'login', value })
     bc.close()
   } catch {}
 }
 
 export function listenForSession(onLogin: (value: string) => void) {
-  const bc = new BroadcastChannel(USERS)
+  const bc = new BroadcastUsers(USERS)
   bc.onmessage = (e) => {
     if (e.data?.type === 'login' && e.data?.value) {
       onLogin(e.data.value)
@@ -50,7 +50,7 @@ export function broadcastLogout() {
     localStorage.removeItem(KEY)
   } catch {}
   try {
-    const bc = new BroadcastChannel(USERS)
+    const bc = new BroadcastUsers(USERS)
     bc.postMessage({ type: 'logout' })
     bc.close()
   } catch {}
