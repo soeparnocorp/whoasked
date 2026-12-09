@@ -40,22 +40,6 @@ function listenForSession(cb: (v: string | null) => void) {
     window.removeEventListener('session-changed', onCustom)
   }
 }
-function userFromToken(token: string) {
-  try {
-    const payload = JSON.parse(atob(token.split('.')[1]))
-    return {
-      username: payload.username ?? null,
-      yourname: payload.yourname ?? null,
-      date_of_birth: payload.date_of_birth ?? null,
-      avatar: payload.avatar ?? null,
-      header: payload.header ?? null,
-      headline: payload.headline ?? null,
-      about: payload.about ?? null,
-      socials: payload.socials ?? null,
-      location: payload.location ?? null,
-    }
-  } catch { return null }
-}
 
 export type UserProfile = {
   username: string | null
@@ -69,7 +53,7 @@ export type UserProfile = {
   location: string | null
 }
 
-function AuthInner() {
+function ShieldInner() {
   const pathname = usePathname()
   const searchParams = useSearchParams()
   const [isLoggedIn, setIsLoggedIn] = useState<boolean | null>(null)
@@ -138,17 +122,7 @@ function AuthInner() {
     const session = getSession()
     if (!session) return
     setIsProfileLoading(true)
-    const localUser = userFromToken(session)
-    if (localUser) {
-      setProfile(localUser)
-      setFormUsername(localUser.username || '')
-      setFormYourname(localUser.yourname || '')
-      setFormDob(localUser.date_of_birth || '')
-      setFormLocation(localUser.location || '')
-      setIsProfileLoading(false)
-      return
-    }
-    fetch(`${AUTH_URL}/users/me`, { headers: { Authorization: `Bearer ${session}` } })
+    fetch(`${AUTH_URL}/auth/me`, { headers: { Authorization: `Bearer ${session}` } })
       .then(async (res) => {
         if (res.status === 401) { broadcastLogout(); setIsLoggedIn(false); return null }
         return (await res.json()) as { success: boolean; user?: UserProfile }
@@ -182,7 +156,7 @@ function AuthInner() {
     if (!session) return
     setIsSaving(true)
     try {
-      const res = await fetch(`${AUTH_URL}/users/me`, {
+      const res = await fetch(`${AUTH_URL}/auth/me`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session}` },
         body: JSON.stringify({ username: formUsername, yourname: formYourname, date_of_birth: formDob, avatar: profile?.avatar || null, header: profile?.header || null, headline: profile?.headline || null, about: profile?.about || null, socials: profile?.socials || null, location: formLocation }),
@@ -237,7 +211,7 @@ function AuthInner() {
     <div className="fixed inset-0 bg-ob-base-100 flex items-center justify-center z-[900]">
       <div className="bg-ob-base-100 text-ob-base-300 w-full max-w-[400px] p-[18px] box-border text-center">
         <div className="relative w-40 h-40 flex items-center justify-center mb-2 mx-auto">
-          <img src="/icons/192.png" alt="READTalk Logo" className={`w-24 h-24 rounded-3xl shadow-xl absolute z-10 bg-white transition-all duration-500 ${showLogo ? 'opacity-100 scale-100' : 'opacity-0 scale-75'}`} />
+          <img src="/icons/192.png" alt="WhoAsked Logo" className={`w-24 h-24 rounded-3xl shadow-xl absolute z-10 bg-white transition-all duration-500 ${showLogo ? 'opacity-100 scale-100' : 'opacity-0 scale-75'}`} />
           <div className={`absolute w-full h-full transition-all duration-500 ${!showLogo ? 'opacity-100 scale-100' : 'opacity-0 scale-75'}`}>
             <ChatText size={120} weight="fill" className="absolute top-6 left-2 text-neutral-200 rotate-[-8deg]" />
             <Phone size={28} weight="fill" className="absolute top-2 left-4 text-neutral-400 rotate-[-15deg]" />
@@ -246,7 +220,7 @@ function AuthInner() {
             <LockKey size={36} weight="fill" className="absolute bottom-2 right-4 text-neutral-400" />
           </div>
         </div>
-        <h3 className="m-0 mb-2 text-xl leading-[26px] font-bold text-center">Welcome to READTalk</h3>
+        <h3 className="m-0 mb-2 text-xl leading-[26px] font-bold text-center">Welcome to WhoAsked</h3>
         <p className="text-xs leading-[18px] text-ob-base-100 m-0 mb-4 text-center">By continuing, you agree to our <a href={MAIN_URL} target="_blank" rel="noopener noreferrer" className="text-ob-base-300 underline">Terms &amp; Conditions</a></p>
         <button onClick={handleLoginClick} disabled={isLoading} className="btn btn-primary add-size-base w-full">Agree and continue</button>
       </div>
@@ -254,6 +228,6 @@ function AuthInner() {
   )
 }
 
-export default function Auth() {
-  return (<Suspense fallback={null}><AuthInner /></Suspense>)
+export default function Shield() {
+  return (<Suspense fallback={null}><ShieldInner /></Suspense>)
 }
