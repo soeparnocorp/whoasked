@@ -18,6 +18,12 @@
 			"bucket_name": "users-assets"
 		}
 	],
+    "routes": [
+		{
+			"pattern": "whoasked.soeparnocorp.web.id",
+			"zone_name": "soeparnocorp.web.id"
+		}
+	],
 	"observability": {
 		"enabled": true
 	},
