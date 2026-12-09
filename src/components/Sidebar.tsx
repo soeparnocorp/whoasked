@@ -195,5 +195,3 @@ export function MobileSidebar({ open, sessions, activeId, onSelect, onNewChat, o
   if (!open) return null
   return (<Sidebar sessions={sessions} activeId={activeId} onSelect={onSelect} onNewChat={onNewChat} onOpenSettings={onOpenSettings} onCloseMobile={onCloseMobile} onDeleteSession={onDeleteSession} onRenameSession={onRenameSession} />)
 }
-
-export default Sidebar
