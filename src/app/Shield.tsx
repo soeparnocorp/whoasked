@@ -211,7 +211,7 @@ function ShieldInner() {
     <div className="fixed inset-0 bg-ob-base-100 flex items-center justify-center z-[900]">
       <div className="bg-ob-base-100 text-ob-base-300 w-full max-w-[400px] p-[18px] box-border text-center">
         <div className="relative w-40 h-40 flex items-center justify-center mb-2 mx-auto">
-          <img src="/icons/192.png" alt="WhoAsked Logo" className={`w-24 h-24 rounded-3xl shadow-xl absolute z-10 bg-white transition-all duration-500 ${showLogo ? 'opacity-100 scale-100' : 'opacity-0 scale-75'}`} />
+          <img src="/android-chrome-192x192.png" alt="WhoAsked Logo" className={`w-24 h-24 rounded-3xl shadow-xl absolute z-10 bg-white transition-all duration-500 ${showLogo ? 'opacity-100 scale-100' : 'opacity-0 scale-75'}`} />
           <div className={`absolute w-full h-full transition-all duration-500 ${!showLogo ? 'opacity-100 scale-100' : 'opacity-0 scale-75'}`}>
             <ChatText size={120} weight="fill" className="absolute top-6 left-2 text-neutral-200 rotate-[-8deg]" />
             <Phone size={28} weight="fill" className="absolute top-2 left-4 text-neutral-400 rotate-[-15deg]" />
