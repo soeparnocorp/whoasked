@@ -2,11 +2,21 @@
 
 import { useState, useRef, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
-import { Sidebar, SessionItem } from '@/components/Sidebar'
+import { Sidebar } from '@/components/Sidebar'
 import type { Session } from '@/components/Sidebar'
-import { Phone, MagnifyingGlass, GearSix, ArrowUp, ArrowLeft, DotsThreeVertical, Paperclip, Camera, Microphone, Plus } from '@phosphor-icons/react'
+import { Phone, MagnifyingGlass, GearSix, ArrowUp, ArrowLeft, DotsThreeVertical, Paperclip, Camera, Microphone, Plus, ChatCircleText, UsersThree, Circle, DotsThreeOutlineVertical } from '@phosphor-icons/react'
 
 type Message = { role: string; content: string; time: string; status: 'D' | 'R' }
+
+// 1 USER DUMMY - biar list gak kosong kayak tadi
+const DUMMY_USER: Session = { id: '1', title: 'Anna Laura' }
+const DUMMY_PREVIEW = 'Hai, WhoAsked nya udah jadi? Bagus banget!'
+const DUMMY_TIME = '17:12'
+const DUMMY_MESSAGES: Message[] = [
+  { role: 'assistant', content: 'Hai, WhoAsked nya udah jadi? Bagus banget!', time: '17:10', status: 'R' },
+  { role: 'user', content: 'Udah, ini lagi dites. Mirip BBM + WA kan?', time: '17:11', status: 'R' },
+  { role: 'assistant', content: 'Iya, header nya WA, chat nya BBM. Pas!', time: '17:12', status: 'R' },
+]
 
 function bbmTime() {
   return new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
@@ -14,11 +24,13 @@ function bbmTime() {
 
 export default function Home() {
   const router = useRouter()
-  const [sessions, setSessions] = useState<Session[]>([])
+  const [sessions, setSessions] = useState<Session[]>([DUMMY_USER])
   const [activeId, setActiveId] = useState('')
   const [collapsed, setCollapsed] = useState(false)
   const [showDotMenu, setShowDotMenu] = useState(false)
+  const [showHeaderMenu, setShowHeaderMenu] = useState(false)
   const [tab, setTab] = useState<'chats' | 'groups' | 'calls'>('chats')
+  const [search, setSearch] = useState('')
   const [messages, setMessages] = useState<Message[]>([])
   const [inputValue, setInputValue] = useState('')
   const [isStreaming, setIsStreaming] = useState(false)
@@ -54,7 +66,12 @@ export default function Home() {
     }
   }, [])
 
-  useEffect(() => { setMessages([]); setStreamingText('') }, [activeId])
+  useEffect(() => {
+    if (activeId === '1') setMessages(DUMMY_MESSAGES)
+    else { setMessages([]) }
+    setStreamingText('')
+  }, [activeId])
+
   useEffect(() => { if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight }, [messages, streamingText])
 
   const handleNewChat = () => {
@@ -71,7 +88,7 @@ export default function Home() {
   const handleRename = (id: string, title: string) => {
     setSessions((prev) => prev.map((x) => x.id === id ? { ...x, title } : x))
   }
-  const goSettings = () => { setShowDotMenu(false); router.push('/settings') }
+  const goSettings = () => { setShowDotMenu(false); setShowHeaderMenu(false); router.push('/settings') }
 
   const handleSend = async () => {
     if (!inputValue.trim() || isStreaming) return
@@ -118,73 +135,100 @@ export default function Home() {
   const canSend = inputValue.trim().length > 0 && !isStreaming
   const hasMessages = messages.length > 0 || streamingText.length > 0
   const activeTitle = sessions.find((s) => s.id === activeId)?.title || 'WhoAsked'
-  const activeSession = sessions.find((s) => s.id === activeId)
+  const filtered = sessions.filter((s) => s.title.toLowerCase().includes(search.toLowerCase()))
 
   return (
     <div ref={containerRef} style={{ '--sidebar-w': `${leftPercent}%` } as React.CSSProperties} className="flex w-full h-dvh bg-white text-black overflow-hidden">
-      {/* WILAYAH PAGE - SIDEBAR + BBM LIST */}
       {!collapsed && (
         <div className={`flex shrink-0 overflow-hidden ${activeId ? 'max-md:hidden' : 'max-md:w-full max-md:!w-full'}`} style={{ width: 'var(--sidebar-w)' }}>
           <Sidebar sessions={sessions} activeId={activeId} onSelect={handleSelect} onNewChat={handleNewChat} onCollapse={() => setCollapsed(true)} onOpenSettings={goSettings} onDeleteSession={handleDelete} onRenameSession={handleRename} />
-          {/* BBM LIST */}
+          {/* HEADER SIDEBAR MIRIP WA */}
           <div className="flex flex-col flex-1 min-w-0 h-full bg-white border-r border-zinc-200">
-            {/* BBM HEADER */}
-            <div className="flex flex-none items-center gap-2 px-3 py-3 border-b border-zinc-200 bg-white">
-              <span className="size-8 rounded-full bg-black text-white grid place-items-center text-[11px] font-black tracking-tighter">W</span>
+            {/* WA HEADER - ijo, avatar gue, ikon */}
+            <div className="flex flex-none items-center gap-3 px-3 py-2.5 bg-[#075E54] text-white">
+              <span className="size-9 rounded-full bg-white text-[#075E54] grid place-items-center font-bold text-[14px] shrink-0">W</span>
               <div className="flex-1 min-w-0">
-                <div className="text-[16px] font-bold leading-none">WhoAsked</div>
-                <div className="text-[11px] text-zinc-500 mt-0.5">PIN: 2A3B4C5D • Available</div>
+                <div className="text-[16px] font-bold leading-none truncate">WhoAsked</div>
+                <div className="text-[11px] text-white/80 mt-0.5 truncate">PIN: 2A3B4C5D • Available</div>
               </div>
-              <button className="size-9 grid place-items-center rounded-full hover:bg-zinc-100"><MagnifyingGlass size={18} /></button>
-              <button onClick={handleNewChat} className="size-9 grid place-items-center rounded-full hover:bg-zinc-100"><Plus size={20} weight="bold" /></button>
+              <button className="size-9 grid place-items-center rounded-full hover:bg-white/10 shrink-0" title="Status"><Circle size={19} /></button>
+              <button onClick={handleNewChat} className="size-9 grid place-items-center rounded-full hover:bg-white/10 shrink-0" title="New chat"><ChatCircleText size={19} /></button>
+              <div className="relative shrink-0">
+                <button onClick={() => setShowHeaderMenu((v) => !v)} className="size-9 grid place-items-center rounded-full hover:bg-white/10"><DotsThreeOutlineVertical size={19} weight="bold" /></button>
+                {showHeaderMenu && (
+                  <>
+                    <div className="fixed inset-0 z-[99] bg-transparent" onClick={() => setShowHeaderMenu(false)} />
+                    <div className="absolute right-0 top-[40px] z-[100] min-w-[170px] bg-white text-black border border-zinc-200 rounded-xl shadow-xl p-1.5 flex flex-col">
+                      <button className="text-left px-3 py-2.5 rounded-lg text-sm hover:bg-zinc-100" onClick={handleNewChat}>New chat</button>
+                      <button className="text-left px-3 py-2.5 rounded-lg text-sm hover:bg-zinc-100" onClick={goSettings}>Settings</button>
+                      <button className="text-left px-3 py-2.5 rounded-lg text-sm hover:bg-zinc-100" onClick={() => { setShowHeaderMenu(false); setCollapsed(true) }}>Hide Sidebar</button>
+                    </div>
+                  </>
+                )}
+              </div>
             </div>
-            {/* BBM TABS - Chats / Groups / Calls */}
-            <div className="flex flex-none border-b border-zinc-200 text-[13px] font-semibold">
-              {(['chats', 'groups', 'calls'] as const).map((t) => (
-                <button key={t} onClick={() => setTab(t)} className={`flex-1 py-2.5 capitalize relative ${tab === t ? 'text-black' : 'text-zinc-400'}`}>{t}{tab === t && <span className="absolute left-0 right-0 bottom-0 h-[2px] bg-black" />}</button>
-              ))}
+            {/* WA SEARCH BAR */}
+            <div className="flex-none px-2 py-2 bg-[#f0f2f5] border-b border-zinc-200">
+              <div className="flex items-center gap-2 bg-white rounded-lg px-3 py-2">
+                <MagnifyingGlass size={17} className="text-zinc-500 shrink-0" />
+                <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search or start new chat" className="flex-1 bg-transparent outline-none text-[13px] placeholder:text-zinc-500 min-w-0" />
+              </div>
             </div>
-            {/* BBM LIST - padet kayak BBM */}
-            <div className="flex-1 overflow-y-auto">
-              {tab === 'chats' && sessions.length === 0 && (
-                <div className="p-4 text-center">
-                  <div className="text-[14px] font-bold">No chats yet</div>
-                  <div className="text-[12px] text-zinc-500 mt-1 leading-relaxed">Pencet + buat mulai chat baru.<br />Chat = pengganti SMS.</div>
-                  <button onClick={handleNewChat} className="mt-3 px-4 py-2 rounded-full bg-black text-white text-[12px] font-bold">+ New Chat</button>
-                </div>
+            {/* WA FILTER PILLS - All / Unread / Groups */}
+            <div className="flex flex-none gap-2 px-3 py-2 bg-white border-b border-zinc-100 text-[12px] font-medium">
+              <button onClick={() => setTab('chats')} className={`px-3 py-1.5 rounded-full ${tab === 'chats' ? 'bg-[#e7fce3] text-[#008069]' : 'bg-zinc-100 text-zinc-600'}`}>All</button>
+              <button onClick={() => setTab('chats')} className="px-3 py-1.5 rounded-full bg-zinc-100 text-zinc-600">Unread</button>
+              <button onClick={() => setTab('groups')} className={`px-3 py-1.5 rounded-full ${tab === 'groups' ? 'bg-[#e7fce3] text-[#008069]' : 'bg-zinc-100 text-zinc-600'}`}>Groups</button>
+              <button onClick={() => setTab('calls')} className={`px-3 py-1.5 rounded-full ${tab === 'calls' ? 'bg-[#e7fce3] text-[#008069]' : 'bg-zinc-100 text-zinc-600'}`}>Calls</button>
+            </div>
+            {/* LIST - 1 USER DUMMY, gaya WA + BBM */}
+            <div className="flex-1 overflow-y-auto bg-white">
+              {tab === 'chats' && filtered.length === 0 && (
+                <div className="p-4 text-center text-[12px] text-zinc-500">No chats found.<br />Pencet + buat baru.</div>
               )}
-              {tab === 'chats' && sessions.map((s) => (
-                <SessionItem key={s.id} session={s} active={s.id === activeId} onSelect={() => handleSelect(s.id)} onDelete={() => handleDelete(s.id)} onRename={(title) => handleRename(s.id, title)} />
-              ))}
-              {tab === 'groups' && (
-                <div className="p-4 text-center text-[12px] text-zinc-500">No groups yet.<br />BBM Groups nanti di sini.</div>
-              )}
-              {tab === 'calls' && (
-                <div className="p-4 text-center text-[12px] text-zinc-500">No calls yet.<br />Call = pengganti Telepon.<br />Pencet ikon telpon di chat buat mulai.</div>
-              )}
+              {tab === 'chats' && filtered.map((s) => {
+                const isDummy = s.id === '1'
+                const preview = isDummy ? DUMMY_PREVIEW : 'Start chatting...'
+                const time = isDummy ? DUMMY_TIME : ''
+                const unread = isDummy ? 2 : 0
+                const isActive = s.id === activeId
+                return (
+                  <button key={s.id} onClick={() => handleSelect(s.id)} className={`w-full flex items-center gap-3 px-3 py-2.5 text-left border-b border-zinc-50 ${isActive ? 'bg-[#f0f2f5]' : 'hover:bg-zinc-50'}`}>
+                    <span className="size-11 shrink-0 rounded-full bg-[#d9fdd3] text-[#075E54] grid place-items-center font-bold text-[16px] relative">{s.title.slice(0, 1).toUpperCase()}{isDummy && <span className="absolute bottom-0 right-0 size-3 rounded-full bg-emerald-500 border-2 border-white" />}</span>
+                    <span className="flex-1 min-w-0">
+                      <span className="flex items-baseline justify-between gap-2">
+                        <span className="text-[14px] font-medium truncate">{s.title}</span>
+                        <span className={`text-[11px] shrink-0 ${unread ? 'text-[#008069] font-semibold' : 'text-zinc-500'}`}>{time}</span>
+                      </span>
+                      <span className="flex items-center justify-between gap-2 mt-0.5">
+                        <span className="text-[12px] text-zinc-500 truncate flex items-center gap-1"><span className="text-[#53bdeb] font-bold text-[11px]">✓✓</span>{preview}</span>
+                        {unread > 0 && <span className="shrink-0 size-5 rounded-full bg-[#00a884] text-white grid place-items-center text-[10px] font-bold">{unread}</span>}
+                      </span>
+                    </span>
+                  </button>
+                )
+              })}
+              {tab === 'groups' && <div className="p-4 text-center text-[12px] text-zinc-500">No groups yet.<br />BBM Groups nanti di sini.</div>}
+              {tab === 'calls' && <div className="p-4 text-center text-[12px] text-zinc-500">No calls yet.<br />Call = pengganti Telepon.</div>}
             </div>
-            {/* BBM BOTTOM - status */}
-            <div className="flex-none px-3 py-2 border-t border-zinc-200 text-[11px] text-zinc-500 flex items-center justify-between">
-              <span>● Available</span><span>{sessions.length} chats</span>
-            </div>
+            <div className="flex-none px-3 py-2 border-t border-zinc-200 text-[11px] text-zinc-500 flex items-center justify-between"><span>● Available</span><span>{sessions.length} chats</span></div>
           </div>
         </div>
       )}
       {!collapsed && <div onMouseDown={() => { isDragging.current = true }} className="hidden md:block w-[4px] shrink-0 cursor-col-resize bg-zinc-200 hover:bg-black active:bg-black" />}
 
-      {/* BBM CHATROOM */}
-      <div className={`flex-1 flex flex-col min-w-0 min-h-0 relative bg-[#eef0f1] ${!activeId && !collapsed ? 'max-md:hidden' : ''}`}>
-        {/* BBM CHAT HEADER */}
-        <div className="flex flex-none items-center gap-2 px-3 py-2 bg-white border-b border-zinc-200">
+      {/* BBM CHATROOM - tetep BBM */}
+      <div className={`flex-1 flex flex-col min-w-0 min-h-0 relative bg-[#efeae2] ${!activeId && !collapsed ? 'max-md:hidden' : ''}`}>
+        <div className="flex flex-none items-center gap-2 px-3 py-2 bg-[#f0f2f5] border-b border-zinc-200">
           {isMobile && activeId && <button className="size-9 grid place-items-center rounded-full" aria-label="Back" onClick={() => setActiveId('')}><ArrowLeft size={20} weight="bold" /></button>}
-          <span className="size-9 rounded-full bg-zinc-200 grid place-items-center font-bold text-[13px]">{activeTitle.slice(0, 1).toUpperCase()}</span>
+          <span className="size-9 rounded-full bg-[#d9fdd3] text-[#075E54] grid place-items-center font-bold text-[13px]">{activeTitle.slice(0, 1).toUpperCase()}</span>
           <div className="flex-1 min-w-0">
             <div className="text-[14px] font-bold truncate">{activeTitle}</div>
-            <div className="text-[11px] text-zinc-500 truncate">{activeSession ? 'PIN: 2A3B4C5D • Available' : 'WhoAsked'}</div>
+            <div className="text-[11px] text-zinc-500 truncate">{activeId === '1' ? 'PIN: 2A3B4C5D • online' : 'WhoAsked'}</div>
           </div>
-          <button onClick={() => setTab('calls')} className="size-9 grid place-items-center rounded-full hover:bg-zinc-100"><Phone size={18} /></button>
+          <button onClick={() => setTab('calls')} className="size-9 grid place-items-center rounded-full hover:bg-zinc-200"><Phone size={18} /></button>
           <div className="relative">
-            <button className="size-9 grid place-items-center rounded-full hover:bg-zinc-100" aria-label="More" onClick={() => setShowDotMenu((v) => !v)}><DotsThreeVertical size={20} weight="bold" /></button>
+            <button className="size-9 grid place-items-center rounded-full hover:bg-zinc-200" aria-label="More" onClick={() => setShowDotMenu((v) => !v)}><DotsThreeVertical size={20} weight="bold" /></button>
             {showDotMenu && (
               <>
                 <div className="fixed inset-0 z-[99] bg-transparent" onClick={() => setShowDotMenu(false)} />
@@ -199,25 +243,16 @@ export default function Home() {
 
         {activeId ? (
           <>
-            {/* BBM BUBBLES - padet, D/R, bukan bubble gede READTalk */}
             <div className="flex-1 min-h-0 overflow-y-auto px-3 py-3 flex flex-col gap-2" ref={scrollRef}>
               {!hasMessages ? (
-                <div className="flex-1 flex items-center justify-center text-center px-6">
-                  <div className="bg-white border border-zinc-200 rounded-xl px-4 py-3 text-[12px] text-zinc-500 leading-relaxed">This is the start of your chat.<br /><b className="text-black">Chat = pengganti SMS.</b></div>
-                </div>
+                <div className="flex-1 flex items-center justify-center text-center px-6"><div className="bg-[#fff3c4] rounded-xl px-4 py-3 text-[12px] text-zinc-600 leading-relaxed">This is the start of your chat.<br /><b className="text-black">Chat = pengganti SMS.</b></div></div>
               ) : (
                 <>
                   {messages.map((m, i) => (
                     m.role === 'user' ? (
-                      <div key={i} className="self-end max-w-[82%]">
-                        <div className="bg-[#d6f0c9] px-3 py-2 rounded-lg rounded-br-[2px] text-[13px] leading-[1.45] shadow-[0_1px_0_rgba(0,0,0,0.05)]">{m.content}</div>
-                        <div className="text-right text-[10px] text-zinc-500 mt-0.5">{m.time} <span className="text-blue-600 font-bold">{m.status === 'R' ? 'R' : 'D'} ✓</span></div>
-                      </div>
+                      <div key={i} className="self-end max-w-[82%]"><div className="bg-[#d9fdd3] px-3 py-2 rounded-lg rounded-br-[2px] text-[13px] leading-[1.45] shadow">{m.content}</div><div className="text-right text-[10px] text-zinc-500 mt-0.5">{m.time} <span className="text-[#53bdeb] font-bold">{m.status === 'R' ? 'R' : 'D'} ✓✓</span></div></div>
                     ) : (
-                      <div key={i} className="self-start max-w-[82%]">
-                        <div className="bg-white px-3 py-2 rounded-lg rounded-bl-[2px] text-[13px] leading-[1.45] shadow-[0_1px_0_rgba(0,0,0,0.05)]"><div className="text-[11px] font-bold text-zinc-600 mb-0.5">WhoAsked</div>{m.content}</div>
-                        <div className="text-[10px] text-zinc-500 mt-0.5">{m.time}</div>
-                      </div>
+                      <div key={i} className="self-start max-w-[82%]"><div className="bg-white px-3 py-2 rounded-lg rounded-bl-[2px] text-[13px] leading-[1.45] shadow"><div className="text-[11px] font-bold text-zinc-600 mb-0.5">WhoAsked</div>{m.content}</div><div className="text-[10px] text-zinc-500 mt-0.5">{m.time}</div></div>
                     )
                   ))}
                   {streamingText && <div className="self-start max-w-[82%] bg-white px-3 py-2 rounded-lg text-[13px]">{streamingText}<span className="opacity-50">▍</span></div>}
@@ -225,33 +260,22 @@ export default function Home() {
                 </>
               )}
             </div>
-            {/* BBM INPUT - kayak BBM: + , kamera, mic, kirim */}
-            <div className="flex-none px-2 py-2 bg-white border-t border-zinc-200">
+            <div className="flex-none px-2 py-2 bg-[#f0f2f5] border-t border-zinc-200">
               <div className="flex items-center gap-1">
-                <button className="size-9 shrink-0 grid place-items-center rounded-full hover:bg-zinc-100"><Plus size={18} /></button>
-                <button className="size-9 shrink-0 grid place-items-center rounded-full hover:bg-zinc-100"><Paperclip size={17} /></button>
-                <textarea className="flex-1 bg-zinc-100 rounded-full px-3 py-2 text-[13px] outline-none resize-none placeholder:text-zinc-500 max-h-[80px]" rows={1} placeholder="Type a message..." value={inputValue} onChange={(e) => setInputValue(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend() } }} />
-                <button className="size-9 shrink-0 grid place-items-center rounded-full hover:bg-zinc-100"><Camera size={18} /></button>
-                {canSend ? (
-                  <button onClick={handleSend} className="size-9 shrink-0 grid place-items-center rounded-full bg-black text-white"><ArrowUp size={17} weight="bold" /></button>
-                ) : (
-                  <button className="size-9 shrink-0 grid place-items-center rounded-full hover:bg-zinc-100"><Microphone size={17} /></button>
-                )}
+                <button className="size-9 shrink-0 grid place-items-center rounded-full hover:bg-zinc-200"><Plus size={18} /></button>
+                <button className="size-9 shrink-0 grid place-items-center rounded-full hover:bg-zinc-200"><Paperclip size={17} /></button>
+                <textarea className="flex-1 bg-white rounded-full px-3 py-2 text-[13px] outline-none resize-none placeholder:text-zinc-500 max-h-[80px]" rows={1} placeholder="Type a message..." value={inputValue} onChange={(e) => setInputValue(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend() } }} />
+                <button className="size-9 shrink-0 grid place-items-center rounded-full hover:bg-zinc-200"><Camera size={18} /></button>
+                {canSend ? <button onClick={handleSend} className="size-9 shrink-0 grid place-items-center rounded-full bg-[#00a884] text-white"><ArrowUp size={17} weight="bold" /></button> : <button className="size-9 shrink-0 grid place-items-center rounded-full hover:bg-zinc-200"><Microphone size={17} /></button>}
               </div>
             </div>
           </>
         ) : (
-          <div className="flex-1 flex items-center justify-center text-center px-6">
-            <div className="bg-white border border-zinc-200 rounded-xl p-5 max-w-[340px]">
-              <div className="text-[16px] font-bold">WhoAsked • BBM</div>
-              <div className="text-[12px] text-zinc-500 leading-relaxed mt-1">Chat = pengganti SMS.<br />Call = pengganti Telepon.<br />Pilih chat di kiri, atau pencet + buat baru.</div>
-              <button onClick={handleNewChat} className="mt-3 px-4 py-2 rounded-full bg-black text-white text-[12px] font-bold">+ New Chat</button>
-            </div>
-          </div>
+          <div className="flex-1 flex items-center justify-center text-center px-6"><div className="bg-white border border-zinc-200 rounded-xl p-5 max-w-[340px]"><div className="text-[16px] font-bold">WhoAsked • BBM + WA</div><div className="text-[12px] text-zinc-500 leading-relaxed mt-1">Header mirip WA, chat mirip BBM.<br />Pilih Anna Laura di kiri buat liat dummy.</div><button onClick={() => handleSelect('1')} className="mt-3 px-4 py-2 rounded-full bg-[#00a884] text-white text-[12px] font-bold">Buka Anna Laura</button></div></div>
         )}
       </div>
 
-      {isMobile && !activeId && <button onClick={handleNewChat} className="flex items-center justify-center fixed right-4 bottom-20 z-[55] size-14 rounded-full bg-black text-white shadow-xl text-[24px] font-bold">+</button>}
+      {isMobile && !activeId && <button onClick={handleNewChat} className="flex items-center justify-center fixed right-4 bottom-20 z-[55] size-14 rounded-full bg-[#00a884] text-white shadow-xl text-[24px] font-bold">+</button>}
     </div>
   )
 }
