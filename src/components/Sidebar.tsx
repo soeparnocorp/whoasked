@@ -1,9 +1,9 @@
-//
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
 import { useRouter, usePathname } from 'next/navigation'
 import {
+  ArrowLeft,
   Brain,
   Chats,
   DotsThree,
@@ -15,6 +15,7 @@ import {
 } from '@phosphor-icons/react'
 
 export type Session = { id: string; title: string }
+
 export type SidebarProps = {
   mobile?: boolean
   sessions: Session[]
@@ -27,6 +28,10 @@ export type SidebarProps = {
   onCloseMobile?: () => void
   onDeleteSession?: (id: string) => void
   onRenameSession?: (id: string, title: string) => void
+  // Pintu luar untuk Settings: dropdown header page manggil ini,
+  // barang yang dibuka tetap Settings yang sama milik Sidebar.
+  settingsOpen?: boolean
+  onSettingsOpenChange?: (open: boolean) => void
 }
 
 type GuardUser = { id: string; username?: string; yourname?: string; avatar?: string | null; props?: Record<string, any> }
@@ -38,11 +43,13 @@ function getSession() {
   if (typeof window === 'undefined') return null
   return localStorage.getItem(TOKEN_KEY)
 }
+
 function broadcastLogout() {
   localStorage.removeItem(TOKEN_KEY)
   try { new BroadcastChannel(USERS).postMessage(null) } catch {}
   window.dispatchEvent(new CustomEvent('session-changed', { detail: null }))
 }
+
 function listenForSession(cb: (v: string | null) => void) {
   const ch = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(USERS) : null
   const onMsg = (e: MessageEvent) => cb(e.data)
@@ -59,6 +66,8 @@ function listenForSession(cb: (v: string | null) => void) {
   }
 }
 
+// Cara ambil data: tiru master - pecah JWT, ambil properties.
+// Istilah + class: tetap WhoAsked, tidak disamakan dengan master.
 function parseUserFromValue(value: string | null): GuardUser | null {
   if (!value) return null
   try {
@@ -135,11 +144,59 @@ export function CollapsedSidebar({ onExpand, onNewChat }: { onExpand?: () => voi
   )
 }
 
-export function Sidebar({ onNewChat, onOpenSettings }: SidebarProps) {
+// Settings milik Sidebar: 1 barang yang sama,
+// dibuka dari tombol Settings Sidebar ATAU dari dropdown Settings page.
+// Isinya: data token (cara ambil tiru master), render UI beda: ArrowLeft + Avatar + biodata.
+export function SidebarSettings({ user, onClose }: { user: GuardUser | null; onClose?: () => void }) {
+  const props = user?.props || {}
+  // Yang pasti kebaca dari token: session/keyid/value/email/username.
+  // Yang lain (yourname/avatar/dll) diambil dari properties token, sama seperti master.
+  const rows: Array<[string, string]> = [
+    ['ID', user?.id || '-'],
+    ['Username', user?.username || '-'],
+    ['Yourname', user?.yourname || '-'],
+    ['Email', props.email || user?.username || '-'],
+    ['Session', props.session ? String(props.session) : '-'],
+    ['Key ID', props.keyid || props.keyId || props.kid || '-'],
+    ['Value', props.value ? String(props.value) : '-'],
+  ]
+  return (
+    <div className="flex flex-col h-full w-full bg-ob-base-100 text-ob-base-300">
+      <div className="flex items-center gap-2 px-3 py-2.5 border-b border-ob-border">
+        <button className="size-9 grid place-items-center rounded-full hover:bg-ob-base-300 shrink-0" aria-label="Back" onClick={onClose}><ArrowLeft size={20} weight="bold" /></button>
+        <div className="text-[18px] font-bold leading-none truncate">Settings</div>
+      </div>
+      <div className="flex-1 overflow-y-auto p-4">
+        <div className="flex flex-col items-center text-center">
+          {user?.avatar ? (
+            <img src={user.avatar} alt={user.yourname || user.username || 'User'} className="size-20 rounded-full object-cover bg-ob-base-400" />
+          ) : (
+            <div className="size-20 rounded-full bg-ob-base-400 grid place-items-center font-bold text-2xl">{user?.yourname?.[0]?.toUpperCase() || user?.username?.[0]?.toUpperCase() || '?'}</div>
+          )}
+          <div className="mt-3 text-[16px] font-bold truncate">{user?.yourname || '-'}</div>
+          <div className="text-[13px] text-ob-base-100 truncate">@{user?.username || '-'}</div>
+        </div>
+        <div className="mt-4 border border-ob-border rounded-xl overflow-hidden">
+          {rows.map(([label, value]) => (
+            <div key={label} className="flex items-center justify-between gap-3 px-3 py-2.5 border-b border-ob-border last:border-b-0">
+              <span className="text-[12px] font-medium text-ob-base-100 shrink-0">{label}</span>
+              <span className="text-[13px] truncate text-right">{value}</span>
+            </div>
+          ))}
+        </div>
+        {!user && <div className="mt-4 text-center text-[12px] text-ob-base-100">Belum login — token belum kebaca.</div>}
+        <div className="mt-3 text-[11px] text-ob-base-100 text-center">Data dari token — cara ambil tiru master, UI WhoAsked.</div>
+      </div>
+    </div>
+  )
+}
+
+export function Sidebar({ onNewChat, onOpenSettings, settingsOpen, onSettingsOpenChange }: SidebarProps) {
   const router = useRouter()
   const pathname = usePathname()
   const [showAuthentication, setShowAuthentication] = useState(false)
   const [auth, setAuth] = useState(() => toAuthState(getSession()))
+  const [internalSettingsOpen, setInternalSettingsOpen] = useState(false)
   const refreshAuth = useCallback(() => { setAuth(toAuthState(getSession())) }, [])
 
   useEffect(() => {
@@ -155,9 +212,19 @@ export function Sidebar({ onNewChat, onOpenSettings }: SidebarProps) {
     }
   }, [auth])
 
-  const handleGoChat = () => { router.push('/') }
-  const handleGoCall = () => { router.push('/call') }
-  const handleOpenSettings = () => { router.push('/settings') }
+  // Settings: 1 barang, 2 pintu. Pintu luar (dropdown page) via settingsOpen,
+  // pintu dalam via tombol Settings Sidebar. Keduanya sinkron ke state yang sama.
+  const isSettingsPanelOpen = settingsOpen ?? internalSettingsOpen
+  const setSettingsPanelOpen = (v: boolean) => {
+    setInternalSettingsOpen(v)
+    onSettingsOpenChange?.(v)
+    if (v) onOpenSettings?.()
+  }
+  const handleOpenSettings = () => setSettingsPanelOpen(true)
+  const handleCloseSettings = () => setSettingsPanelOpen(false)
+
+  const handleGoChat = () => { handleCloseSettings(); router.push('/') }
+  const handleGoCall = () => { handleCloseSettings(); router.push('/call') }
   const handleAvatar = () => { setShowAuthentication(true); refreshAuth() }
 
   const avatarNode = auth.user?.avatar ? (
@@ -166,12 +233,13 @@ export function Sidebar({ onNewChat, onOpenSettings }: SidebarProps) {
     <span>{auth.user?.yourname?.[0]?.toUpperCase() || auth.user?.username?.[0]?.toUpperCase() || '?'}</span>
   )
 
-  const isSettings = pathname === '/settings' || pathname?.startsWith('/settings')
+  const isSettings = pathname === '/settings' || pathname?.startsWith('/settings') || isSettingsPanelOpen
   const isCall = pathname === '/call' || pathname?.startsWith('/call')
   const isChat = !isSettings && !isCall
 
   return (
-    <div className="flex h-full bg-ob-base-100 text-ob-base-300 max-md:block max-md:h-auto">
+    <div className="relative flex h-full bg-ob-base-100 text-ob-base-300 max-md:block max-md:h-auto">
+      {/* Desktop navrail: Chat, Call, Brain, Settings, Avatar — lengkap */}
       <div className="flex flex-col items-center shrink-0 w-[72px] h-full py-3 bg-ob-base-100 border-r border-ob-border max-md:hidden">
         <button className={`btn btn-ghost add-size-base square ${isChat ? 'bg-ob-base-300' : ''}`} title="Chat" aria-label="Chat" onClick={handleGoChat}><Chats size={24} /></button>
         <button className={`btn btn-ghost add-size-base square ${isCall ? 'bg-ob-base-300' : ''}`} title="Call" aria-label="Call" onClick={handleGoCall}><Phone size={24} /></button>
@@ -181,13 +249,19 @@ export function Sidebar({ onNewChat, onOpenSettings }: SidebarProps) {
         <button className={`size-10 rounded-full bg-ob-base-400 text-ob-base-300 flex items-center justify-center font-bold text-base mt-2 overflow-hidden shrink-0 cursor-pointer p-0 ${showAuthentication ? 'outline-2 outline-ob-base-1000 outline-offset-2' : ''}`} title={auth.user?.yourname || auth.user?.username || 'Profile'} aria-label="Profile" onClick={handleAvatar}>{avatarNode}</button>
       </div>
 
+      {/* Smartphone bottomnav di page: LESS — HANYA Chat, Call, Brain. Settings + Avatar disembunyiin. */}
       <div className="hidden max-md:flex fixed left-0 right-0 bottom-0 z-50 items-center justify-between h-16 px-4 pb-[env(safe-area-inset-bottom)] bg-ob-base-100 border-t border-ob-border">
         <button className={`btn btn-ghost add-size-base square ${isChat ? 'bg-ob-base-300' : ''}`} aria-label="Chat" onClick={handleGoChat}><Chats size={26} /></button>
         <button className={`btn btn-ghost add-size-base square ${isCall ? 'bg-ob-base-300' : ''}`} aria-label="Call" onClick={handleGoCall}><Phone size={26} /></button>
         <button className="flex items-center justify-center size-10 rounded-full text-white bg-[radial-gradient(circle_at_30%_25%,#BFE9FF_0%,#00C6FF_28%,#4248C7_62%,#15166F_100%)] shadow-[0_8px_24px_rgba(0,198,255,0.45)]" aria-label="New chat" onClick={() => { onNewChat?.() }}><Brain size={20} weight="fill" /></button>
-        <button className={`btn btn-ghost add-size-base square ${isSettings ? 'bg-ob-base-300' : ''}`} aria-label="Settings" onClick={handleOpenSettings}><GearSix size={26} /></button>
-        <button className="size-10 rounded-full bg-ob-base-400 flex items-center justify-center font-bold text-sm overflow-hidden shrink-0 cursor-pointer" aria-label="Profile" onClick={handleAvatar}>{avatarNode}</button>
       </div>
+
+      {/* Settings panel milik Sidebar: ArrowLeft + Avatar + biodata token. Dibuka dari Sidebar ATAU dropdown page, barang sama. */}
+      {isSettingsPanelOpen && (
+        <div className="absolute inset-0 z-[60] bg-ob-base-100 max-md:fixed max-md:inset-0">
+          <SidebarSettings user={auth.user} onClose={handleCloseSettings} />
+        </div>
+      )}
     </div>
   )
 }
