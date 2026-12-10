@@ -34,15 +34,31 @@ export type SidebarProps = {
 
 type GuardUser = { id: string; username?: string; yourname?: string; avatar?: string | null; props?: Record<string, any> }
 
+type AuthState = {
+  loading: boolean
+  loggedIn: boolean
+  hasSession: boolean
+  code: string | null
+  user: GuardUser | null
+  lastChecked: string
+  source: string
+}
+
 const TOKEN_KEY = 'token'
 const USERS = 'authentication'
 
 // CARA NGAMBIL DATA TOKEN: TIRU MASTER, BUKAN UI-NYA
 // Master: getSession + listenForSession + parseUserFromValue + toAuthState
-// Istilah tetap WhoAsked. UI master TIDAK ditiru.
+// Istilah + class tetap WhoAsked yang udah ada di file ini.
 function getSession() {
   if (typeof window === 'undefined') return null
   return localStorage.getItem(TOKEN_KEY)
+}
+
+function broadcastLogout() {
+  localStorage.removeItem(TOKEN_KEY)
+  try { new BroadcastChannel(USERS).postMessage(null) } catch {}
+  window.dispatchEvent(new CustomEvent('session-changed', { detail: null }))
 }
 
 function listenForSession(cb: (v: string | null) => void) {
@@ -80,9 +96,23 @@ function parseUserFromValue(value: string | null): GuardUser | null {
   } catch { return null }
 }
 
-function toAuthState(value: string | null) {
+function toAuthState(value: string | null): AuthState {
   const loggedIn = Boolean(value)
-  return { loading: false, loggedIn, hasSession: loggedIn, code: value, user: parseUserFromValue(value), lastChecked: new Date().toLocaleTimeString(), source: 'localStorage: token' }
+  return {
+    loading: false,
+    loggedIn,
+    hasSession: loggedIn,
+    code: value,
+    user: parseUserFromValue(value),
+    lastChecked: new Date().toLocaleTimeString(),
+    source: 'localStorage: token',
+  }
+}
+
+function shortToken(code: string | null) {
+  if (!code) return '-'
+  if (code.length <= 24) return code
+  return code.slice(0, 12) + '...' + code.slice(-6)
 }
 
 export function SessionItem({ session, active, onSelect, onDelete, onRename }: { session: Session; active: boolean; onSelect?: () => void; onDelete?: () => void; onRename?: (title: string) => void }) {
@@ -122,20 +152,25 @@ export function CollapsedSidebar({ onExpand, onNewChat }: { onExpand?: () => voi
   )
 }
 
-// Settings milik Sidebar: state only, meniru newchat.
-// Bukan page, bukan popup, bukan panel numpang.
-// Desktop: menutupi chatlist doank, lebar 30 persen layar, TANPA ArrowLeft.
+// Settings milik Sidebar: 1 barang, state only, meniru newchat.
+// Bukan page, bukan popup. Dibuka dari Gear Sidebar ATAU dropdown page.
+// Isinya DATA LENGKAP dari toAuthState, sebagai bukti rute Shield ke Sidebar file tidak terputus.
+// Kalau data ini lengkap dan sama kayak yang Shield pegang, berarti rutenya nyambung.
+// Desktop: nutupin chatlist doank, lebar 30 persen layar, TANPA ArrowLeft.
 // Smartphone: full layar, PAKAI ArrowLeft buat balik.
-export function SidebarSettings({ user, onClose }: { user: GuardUser | null; onClose?: () => void }) {
+export function SidebarSettings({ auth, onClose, onRecheck, onLogout }: { auth: AuthState; onClose?: () => void; onRecheck?: () => void; onLogout?: () => void }) {
+  const user = auth.user
   const props = user?.props || {}
   const rows: Array<[string, string]> = [
+    ['Status', auth.loggedIn ? 'LOGGED IN' : 'LOGGED OUT'],
+    ['Session', auth.hasSession ? 'ACTIVE' : 'INACTIVE'],
+    ['Source', auth.source || '-'],
+    ['Token', shortToken(auth.code)],
     ['ID', user?.id || '-'],
     ['Username', user?.username || '-'],
     ['Yourname', user?.yourname || '-'],
     ['Email', props.email || user?.username || '-'],
-    ['Session', props.session ? String(props.session) : '-'],
-    ['Key ID', props.keyid || props.keyId || props.kid || '-'],
-    ['Value', props.value ? String(props.value) : '-'],
+    ['Last check', auth.lastChecked || '-'],
   ]
   return (
     <div className="flex flex-col h-full w-full bg-ob-base-100 text-ob-base-300">
@@ -158,7 +193,17 @@ export function SidebarSettings({ user, onClose }: { user: GuardUser | null; onC
             </div>
           ))}
         </div>
+        {/* Full Token: bukti paling kuat kalau token dari Shield beneran nyampe ke Sidebar file. */}
+        <div className="mt-4 border border-ob-border rounded-xl overflow-hidden">
+          <div className="px-3 py-2.5 border-b border-ob-border text-[12px] font-medium text-ob-base-100">Full Token</div>
+          <div className="px-3 py-2.5 text-[11px] leading-[16px] break-all text-ob-base-300">{auth.code || '-'}</div>
+        </div>
         {!user && <div className="mt-4 text-center text-[12px] text-ob-base-100">Belum login — token belum kebaca.</div>}
+        <div className="mt-4 flex gap-2">
+          <button className="btn btn-ghost add-size-base flex-1" onClick={onRecheck}>Recheck</button>
+          <button className="btn btn-ghost add-size-base flex-1 text-ob-destructive" onClick={onLogout}>Logout</button>
+        </div>
+        <div className="mt-3 text-[11px] text-ob-base-100 text-center">Data dari token — cara ambil tiru master, UI WhoAsked. Bukti rute Shield ke Sidebar file tidak terputus.</div>
       </div>
     </div>
   )
@@ -167,10 +212,11 @@ export function SidebarSettings({ user, onClose }: { user: GuardUser | null; onC
 export function Sidebar({ onNewChat, settingsOpen, onSettingsOpenChange }: SidebarProps) {
   const router = useRouter()
   const pathname = usePathname()
-  const [auth, setAuth] = useState(() => toAuthState(getSession()))
+  const [auth, setAuth] = useState<AuthState>(() => toAuthState(getSession()))
   // Settings state milik Sidebar file, meniru newchat: state only.
   const [internalSettingsOpen, setInternalSettingsOpen] = useState(false)
   const refreshAuth = useCallback(() => { setAuth(toAuthState(getSession())) }, [])
+  const handleLogout = useCallback(() => { broadcastLogout(); setAuth(toAuthState(null)) }, [])
   useEffect(() => { refreshAuth(); const unsub = listenForSession((value) => { setAuth(toAuthState(value || null)) }); return unsub }, [refreshAuth])
   useEffect(() => { if (typeof window !== 'undefined') { ;(window as any).whoasked_auth = { token: auth.code, user: auth.user, loggedIn: auth.loggedIn }; window.dispatchEvent(new CustomEvent('whoasked-auth-changed', { detail: { token: auth.code, user: auth.user } })) } }, [auth])
 
@@ -211,7 +257,7 @@ export function Sidebar({ onNewChat, settingsOpen, onSettingsOpenChange }: Sideb
       {/* Settings state: lebar 30 persen layar di desktop, menutupi chatlist doank. Di HP full layar. */}
       {isSettingsOpen && (
         <div className="shrink-0 h-full w-[30vw] min-w-[280px] max-w-[420px] bg-ob-base-100 border-r border-ob-border max-md:fixed max-md:inset-0 max-md:z-[60] max-md:w-full max-md:max-w-none max-md:border-r-0">
-          <SidebarSettings user={auth.user} onClose={handleCloseSettings} />
+          <SidebarSettings auth={auth} onClose={handleCloseSettings} onRecheck={refreshAuth} onLogout={handleLogout} />
         </div>
       )}
 
