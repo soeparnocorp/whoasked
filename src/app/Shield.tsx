@@ -4,6 +4,7 @@ import { Suspense, useEffect, useState } from 'react'
 import { usePathname, useSearchParams } from 'next/navigation'
 import { ChatText, Phone, Heart, Globe, LockKey } from '@phosphor-icons/react/dist/ssr'
 import { REGIONS } from '@/context/Regional'
+
 const AUTH_URL = 'https://auth.soeparnocorp.web.id'
 const APP_URL = 'https://whoasked.soeparnocorp.web.id/'
 const MAIN_URL = 'https://soeparnocorp.web.id/'
@@ -91,24 +92,12 @@ function ShieldInner({ children }: { children: React.ReactNode }) {
     }
     const checkStandalone = window.matchMedia('(display-mode: standalone)').matches || (window.navigator as unknown as { standalone?: boolean }).standalone === true
     setIsStandalone(checkStandalone)
-    const launchedFromPwa = searchParams.get('source') === 'pwa'
+    const notifLink = searchParams.get('source') === 'pwa' || searchParams.get('installed') === '1' || searchParams.get('from') === 'notification'
+    const launchedFromPwa = notifLink
     if (launchedFromPwa || checkStandalone) {
       setIsInstalled(true)
       localStorage.setItem('whoasked-installed', '1')
     }
-    const checkRelatedApps = async () => {
-      try {
-        const nav = navigator as unknown as { getInstalledRelatedApps?: () => Promise<Array<{ platform: string }>> }
-        if (!nav.getInstalledRelatedApps) return
-        const apps = await nav.getInstalledRelatedApps()
-        if (apps && apps.length > 0) {
-          setIsInstalled(true)
-          setIsInstalling(false)
-          localStorage.setItem('whoasked-installed', '1')
-        }
-      } catch {}
-    }
-    checkRelatedApps()
     const valueInUrl = searchParams.get('token')
     if (valueInUrl) {
       broadcastSession(valueInUrl)
@@ -123,7 +112,6 @@ function ShieldInner({ children }: { children: React.ReactNode }) {
     const handleBeforeInstallPrompt = (e: Event) => { e.preventDefault(); if (localStorage.getItem('whoasked-installed') === '1') return; setDeferredPrompt(e) }
     const handleAppInstalled = () => {
       setDeferredPrompt(null)
-      localStorage.setItem('whoasked-installed', '1')
     }
     const handleDisplayModeChange = () => {
       const standalone = window.matchMedia('(display-mode: standalone)').matches
@@ -146,30 +134,21 @@ function ShieldInner({ children }: { children: React.ReactNode }) {
   }, [pathname, searchParams])
   useEffect(() => {
     if (!isInstalling) return
-    let cancelled = false
-    const timer = setInterval(async () => {
-      if (cancelled) return
-      try {
-        const nav = navigator as unknown as { getInstalledRelatedApps?: () => Promise<Array<{ platform: string }>> }
-        if (nav.getInstalledRelatedApps) {
-          const apps = await nav.getInstalledRelatedApps()
-          if (apps && apps.length > 0) {
-            setIsInstalled(true)
-            setIsInstalling(false)
-            localStorage.setItem('whoasked-installed', '1')
-            return
-          }
-        }
-      } catch {}
-      const standalone = window.matchMedia('(display-mode: standalone)').matches
-      if (standalone) {
+    const notifLink = searchParams.get('source') === 'pwa' || searchParams.get('installed') === '1' || searchParams.get('from') === 'notification'
+    if (notifLink) {
+      setIsInstalled(true)
+      setIsInstalling(false)
+      localStorage.setItem('whoasked-installed', '1')
+    }
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === 'whoasked-installed' && e.newValue === '1') {
         setIsInstalled(true)
         setIsInstalling(false)
-        localStorage.setItem('whoasked-installed', '1')
       }
-    }, 800)
-    return () => { cancelled = true; clearInterval(timer) }
-  }, [isInstalling])
+    }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
+  }, [isInstalling, searchParams])
   useEffect(() => {
     if (!isLoggedIn) return
     const session = getSession()
