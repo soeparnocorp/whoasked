@@ -12,7 +12,6 @@ const TOKEN_KEY = 'token'
 const USERS = 'authentication'
 const THEME_KEY = 'theme'
 const LANGUAGE_KEY = 'language'
-
 function getSession() {
   if (typeof window === 'undefined') return null
   return localStorage.getItem(TOKEN_KEY)
@@ -148,35 +147,6 @@ function ShieldInner({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!isInstalling) return
     let cancelled = false
-    const handleReturn = async () => {
-      if (cancelled) return
-      try {
-        const nav = navigator as unknown as { getInstalledRelatedApps?: () => Promise<Array<{ platform: string }>> }
-        if (nav.getInstalledRelatedApps) {
-          const apps = await nav.getInstalledRelatedApps()
-          if (apps && apps.length > 0) {
-            setIsInstalled(true)
-            setIsInstalling(false)
-            localStorage.setItem('whoasked-installed', '1')
-            return
-          }
-        }
-      } catch {}
-      const standalone = window.matchMedia('(display-mode: standalone)').matches
-      if (standalone) {
-        setIsInstalled(true)
-        setIsInstalling(false)
-        localStorage.setItem('whoasked-installed', '1')
-        return
-      }
-      if (document.visibilityState === 'visible') {
-        setIsInstalled(true)
-        setIsInstalling(false)
-        localStorage.setItem('whoasked-installed', '1')
-      }
-    }
-    document.addEventListener('visibilitychange', handleReturn)
-    window.addEventListener('focus', handleReturn)
     const timer = setInterval(async () => {
       if (cancelled) return
       try {
@@ -198,7 +168,7 @@ function ShieldInner({ children }: { children: React.ReactNode }) {
         localStorage.setItem('whoasked-installed', '1')
       }
     }, 800)
-    return () => { cancelled = true; clearInterval(timer); document.removeEventListener('visibilitychange', handleReturn); window.removeEventListener('focus', handleReturn) }
+    return () => { cancelled = true; clearInterval(timer) }
   }, [isInstalling])
   useEffect(() => {
     if (!isLoggedIn) return
