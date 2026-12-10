@@ -1,5 +1,4 @@
-//
-'use client'
+"use client"
 
 import { Suspense, useEffect, useState } from 'react'
 import { usePathname, useSearchParams } from 'next/navigation'
@@ -92,8 +91,24 @@ function ShieldInner({ children }: { children: React.ReactNode }) {
     }
     const checkStandalone = window.matchMedia('(display-mode: standalone)').matches || (window.navigator as unknown as { standalone?: boolean }).standalone === true
     setIsStandalone(checkStandalone)
-    if (localStorage.getItem('whoasked-installed') === '1') setIsInstalled(true)
-    if (checkStandalone) { setIsInstalled(true); localStorage.setItem('whoasked-installed', '1') }
+    const launchedFromPwa = searchParams.get('source') === 'pwa'
+    if (launchedFromPwa || checkStandalone) {
+      setIsInstalled(true)
+      localStorage.setItem('whoasked-installed', '1')
+    }
+    const checkRelatedApps = async () => {
+      try {
+        const nav = navigator as unknown as { getInstalledRelatedApps?: () => Promise<Array<{ platform: string }>> }
+        if (!nav.getInstalledRelatedApps) return
+        const apps = await nav.getInstalledRelatedApps()
+        if (apps && apps.length > 0) {
+          setIsInstalled(true)
+          setIsInstalling(false)
+          localStorage.setItem('whoasked-installed', '1')
+        }
+      } catch {}
+    }
+    checkRelatedApps()
     const valueInUrl = searchParams.get('token')
     if (valueInUrl) {
       broadcastSession(valueInUrl)
@@ -106,14 +121,54 @@ function ShieldInner({ children }: { children: React.ReactNode }) {
     setIsLoggedIn(false)
     setIsVisible(true)
     const handleBeforeInstallPrompt = (e: Event) => { e.preventDefault(); if (localStorage.getItem('whoasked-installed') === '1') return; setDeferredPrompt(e) }
-    const handleAppInstalled = () => { setIsInstalled(true); setIsInstalling(false); setDeferredPrompt(null); localStorage.setItem('whoasked-installed', '1') }
+    const handleAppInstalled = () => {
+      setDeferredPrompt(null)
+    }
+    const handleDisplayModeChange = () => {
+      const standalone = window.matchMedia('(display-mode: standalone)').matches
+      if (standalone) {
+        setIsInstalled(true)
+        setIsInstalling(false)
+        setIsStandalone(true)
+        localStorage.setItem('whoasked-installed', '1')
+      }
+    }
+    const media = window.matchMedia('(display-mode: standalone)')
+    media.addEventListener('change', handleDisplayModeChange)
     window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt)
     window.addEventListener('appinstalled', handleAppInstalled)
     return () => {
+      media.removeEventListener('change', handleDisplayModeChange)
       window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt)
       window.removeEventListener('appinstalled', handleAppInstalled)
     }
   }, [pathname, searchParams])
+  useEffect(() => {
+    if (!isInstalling) return
+    let cancelled = false
+    const timer = setInterval(async () => {
+      if (cancelled) return
+      try {
+        const nav = navigator as unknown as { getInstalledRelatedApps?: () => Promise<Array<{ platform: string }>> }
+        if (nav.getInstalledRelatedApps) {
+          const apps = await nav.getInstalledRelatedApps()
+          if (apps && apps.length > 0) {
+            setIsInstalled(true)
+            setIsInstalling(false)
+            localStorage.setItem('whoasked-installed', '1')
+            return
+          }
+        }
+      } catch {}
+      const standalone = window.matchMedia('(display-mode: standalone)').matches
+      if (standalone) {
+        setIsInstalled(true)
+        setIsInstalling(false)
+        localStorage.setItem('whoasked-installed', '1')
+      }
+    }, 800)
+    return () => { cancelled = true; clearInterval(timer) }
+  }, [isInstalling])
   useEffect(() => {
     if (!isLoggedIn) return
     const session = getSession()
@@ -142,7 +197,7 @@ function ShieldInner({ children }: { children: React.ReactNode }) {
     setIsInstalling(true)
     deferredPrompt.prompt()
     const { outcome } = await deferredPrompt.userChoice
-    if (outcome === 'accepted') { setDeferredPrompt(null); setTimeout(() => { setIsInstalled(true); setIsInstalling(false); localStorage.setItem('whoasked-installed', '1') }, 3000) }
+    if (outcome === 'accepted') { setDeferredPrompt(null) }
     else setIsInstalling(false)
   }
   const handleLoginClick = () => { setIsLoading(true); setTimeout(() => { window.location.href = '/api/auth/login' }, 800) }
