@@ -48,14 +48,16 @@ const TOKEN_KEY = 'token'
 const USERS = 'authentication'
 
 // CARA NGAMBIL DATA TOKEN: TIRU MASTER, BUKAN UI-NYA
-// Master: getSession + listenForSession + parseUserFromValue + toAuthState
+// getSession + listenForSession + parseUserFromValue + toAuthState
 // Istilah + class tetap WhoAsked yang udah ada di file ini.
+// TIDAK ADA TOKEN PALSU / PLACEHOLDER. Semua dari localStorage yang Shield simpen.
 function getSession() {
   if (typeof window === 'undefined') return null
   return localStorage.getItem(TOKEN_KEY)
 }
 
 function broadcastLogout() {
+  // Logout = token beneran dihapus, bukan cuma nutup Settings.
   localStorage.removeItem(TOKEN_KEY)
   try { new BroadcastChannel(USERS).postMessage(null) } catch {}
   window.dispatchEvent(new CustomEvent('session-changed', { detail: null }))
@@ -154,21 +156,20 @@ export function CollapsedSidebar({ onExpand, onNewChat }: { onExpand?: () => voi
 
 // Settings milik Sidebar: 1 barang, state only, meniru newchat.
 // Bukan page, bukan popup. Dibuka dari Gear Sidebar ATAU dropdown page.
-// Isinya DATA LENGKAP dari toAuthState, sebagai bukti rute Shield ke Sidebar file tidak terputus.
-// Kalau data ini lengkap dan sama kayak yang Shield pegang, berarti rutenya nyambung.
+// MINIMAL, BUKAN PALSU: Status login, Session, Token, ID, Email, Last check.
+// Semua dari toAuthState(getSession()) - dari token asli yang Shield simpen di localStorage.
+// Sebagai bukti rute Shield ke Sidebar file tidak terputus.
 // Desktop: nutupin chatlist doank, lebar 30 persen layar, TANPA ArrowLeft.
 // Smartphone: full layar, PAKAI ArrowLeft buat balik.
 export function SidebarSettings({ auth, onClose, onRecheck, onLogout }: { auth: AuthState; onClose?: () => void; onRecheck?: () => void; onLogout?: () => void }) {
   const user = auth.user
   const props = user?.props || {}
+  // MINIMAL: Status login, Session, Token, ID, Email, Last check. Bukan palsu.
   const rows: Array<[string, string]> = [
     ['Status', auth.loggedIn ? 'LOGGED IN' : 'LOGGED OUT'],
     ['Session', auth.hasSession ? 'ACTIVE' : 'INACTIVE'],
-    ['Source', auth.source || '-'],
     ['Token', shortToken(auth.code)],
     ['ID', user?.id || '-'],
-    ['Username', user?.username || '-'],
-    ['Yourname', user?.yourname || '-'],
     ['Email', props.email || user?.username || '-'],
     ['Last check', auth.lastChecked || '-'],
   ]
@@ -193,7 +194,7 @@ export function SidebarSettings({ auth, onClose, onRecheck, onLogout }: { auth: 
             </div>
           ))}
         </div>
-        {/* Full Token: bukti paling kuat kalau token dari Shield beneran nyampe ke Sidebar file. */}
+        {/* Full Token: bukti token asli dari Shield beneran nyampe ke Sidebar file. Bukan palsu. */}
         <div className="mt-4 border border-ob-border rounded-xl overflow-hidden">
           <div className="px-3 py-2.5 border-b border-ob-border text-[12px] font-medium text-ob-base-100">Full Token</div>
           <div className="px-3 py-2.5 text-[11px] leading-[16px] break-all text-ob-base-300">{auth.code || '-'}</div>
@@ -203,7 +204,7 @@ export function SidebarSettings({ auth, onClose, onRecheck, onLogout }: { auth: 
           <button className="btn btn-ghost add-size-base flex-1" onClick={onRecheck}>Recheck</button>
           <button className="btn btn-ghost add-size-base flex-1 text-ob-destructive" onClick={onLogout}>Logout</button>
         </div>
-        <div className="mt-3 text-[11px] text-ob-base-100 text-center">Data dari token — cara ambil tiru master, UI WhoAsked. Bukti rute Shield ke Sidebar file tidak terputus.</div>
+        <div className="mt-3 text-[11px] text-ob-base-100 text-center">Data dari token asli — cara ambil tiru master, UI WhoAsked. Bukti rute Shield ke Sidebar file tidak terputus.</div>
       </div>
     </div>
   )
@@ -216,8 +217,18 @@ export function Sidebar({ onNewChat, settingsOpen, onSettingsOpenChange }: Sideb
   // Settings state milik Sidebar file, meniru newchat: state only.
   const [internalSettingsOpen, setInternalSettingsOpen] = useState(false)
   const refreshAuth = useCallback(() => { setAuth(toAuthState(getSession())) }, [])
-  const handleLogout = useCallback(() => { broadcastLogout(); setAuth(toAuthState(null)) }, [])
-  useEffect(() => { refreshAuth(); const unsub = listenForSession((value) => { setAuth(toAuthState(value || null)) }); return unsub }, [refreshAuth])
+  // Logout = bersih. Hapus token di localStorage + broadcast null, jadi Shield juga ikut logout.
+  // Bukan cuma nutup Settings, bukan cuma hapus cookie session yang emang kosong.
+  const handleLogout = useCallback(() => {
+    broadcastLogout()
+    setAuth(toAuthState(null))
+  }, [])
+  useEffect(() => {
+    refreshAuth()
+    // Login lagi pastinya token value ganti: Shield broadcast token baru, Sidebar dengerin di sini, auth ke-update.
+    const unsub = listenForSession((value) => { setAuth(toAuthState(value || null)) })
+    return unsub
+  }, [refreshAuth])
   useEffect(() => { if (typeof window !== 'undefined') { ;(window as any).whoasked_auth = { token: auth.code, user: auth.user, loggedIn: auth.loggedIn }; window.dispatchEvent(new CustomEvent('whoasked-auth-changed', { detail: { token: auth.code, user: auth.user } })) } }, [auth])
 
   // Settings state (Sidebar) <> chatlist state (page) tampil bergantian.
