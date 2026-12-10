@@ -46,19 +46,33 @@ type AuthState = {
 
 const TOKEN_KEY = 'token'
 const USERS = 'authentication'
+const THEME_KEY = 'theme'
+const LANGUAGE_KEY = 'language'
 
 // CARA NGAMBIL DATA TOKEN: TIRU MASTER, BUKAN UI-NYA
 // getSession + listenForSession + parseUserFromValue + toAuthState
 // Istilah + class tetap WhoAsked yang udah ada di file ini.
-// TIDAK ADA TOKEN PALSU / PLACEHOLDER. Semua dari localStorage yang Shield simpen.
+// TIDAK ADA TOKEN PALSU. Semua dari localStorage yang Shield simpen.
+// PWA di-close: localStorage JANGAN dihapus, biar tetep login.
+// Tombol Logout diteken: localStorage HARUS dihapus, biar beneran bersih.
 function getSession() {
   if (typeof window === 'undefined') return null
   return localStorage.getItem(TOKEN_KEY)
 }
 
 function broadcastLogout() {
-  // Logout = token beneran dihapus, bukan cuma nutup Settings.
+  // Ini yang nangani localStorage pas tombol Logout diteken.
+  // Bukan cuma hapus cookie session yang kosong, bukan cuma nutup Settings.
+  // 1. Hapus token
   localStorage.removeItem(TOKEN_KEY)
+  // 2. Reset ke default PWA ini: theme light, language English native
+  // Biar user baru login nggak dapet theme + language-nya user lama.
+  try { localStorage.setItem(THEME_KEY, 'light') } catch {}
+  try { localStorage.setItem(LANGUAGE_KEY, 'en') } catch {}
+  try { document.documentElement.setAttribute('data-theme', 'light') } catch {}
+  try { document.documentElement.setAttribute('lang', 'en') } catch {}
+  // 3. Kasih tau Shield + tab lain kalau udah logout, biar Shield nyambut.
+  // Channel + event harus sama persis kayak yang Shield dengerin.
   try { new BroadcastChannel(USERS).postMessage(null) } catch {}
   window.dispatchEvent(new CustomEvent('session-changed', { detail: null }))
 }
@@ -217,8 +231,9 @@ export function Sidebar({ onNewChat, settingsOpen, onSettingsOpenChange }: Sideb
   // Settings state milik Sidebar file, meniru newchat: state only.
   const [internalSettingsOpen, setInternalSettingsOpen] = useState(false)
   const refreshAuth = useCallback(() => { setAuth(toAuthState(getSession())) }, [])
-  // Logout = bersih. Hapus token di localStorage + broadcast null, jadi Shield juga ikut logout.
-  // Bukan cuma nutup Settings, bukan cuma hapus cookie session yang emang kosong.
+  // Tombol Logout: nangani localStorage ini yang selama ini kurang.
+  // Close PWA: JANGAN hapus localStorage, biar tetep login.
+  // Logout diteken: HARUS hapus localStorage + session + reset ke default.
   const handleLogout = useCallback(() => {
     broadcastLogout()
     setAuth(toAuthState(null))
