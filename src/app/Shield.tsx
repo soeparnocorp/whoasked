@@ -4,7 +4,6 @@ import { Suspense, useEffect, useState } from 'react'
 import { usePathname, useSearchParams } from 'next/navigation'
 import { ChatText, Phone, Heart, Globe, LockKey } from '@phosphor-icons/react/dist/ssr'
 import { REGIONS } from '@/context/Regional'
-
 const AUTH_URL = 'https://auth.soeparnocorp.web.id'
 const APP_URL = 'https://whoasked.soeparnocorp.web.id/'
 const MAIN_URL = 'https://soeparnocorp.web.id/'
@@ -124,6 +123,7 @@ function ShieldInner({ children }: { children: React.ReactNode }) {
     const handleBeforeInstallPrompt = (e: Event) => { e.preventDefault(); if (localStorage.getItem('whoasked-installed') === '1') return; setDeferredPrompt(e) }
     const handleAppInstalled = () => {
       setDeferredPrompt(null)
+      localStorage.setItem('whoasked-installed', '1')
     }
     const handleDisplayModeChange = () => {
       const standalone = window.matchMedia('(display-mode: standalone)').matches
