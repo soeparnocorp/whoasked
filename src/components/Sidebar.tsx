@@ -28,9 +28,6 @@ export type SidebarProps = {
   onCloseMobile?: () => void
   onDeleteSession?: (id: string) => void
   onRenameSession?: (id: string, title: string) => void
-  // Settings state dari luar (dropdown Settings dotthree di page HP).
-  // Kalau page yang pegang state-nya, Sidebar ikut state itu.
-  // Kalau page tidak ngoper, Sidebar pakai state internal-nya sendiri.
   settingsOpen?: boolean
   onSettingsOpenChange?: (open: boolean) => void
 }
@@ -40,9 +37,9 @@ type GuardUser = { id: string; username?: string; yourname?: string; avatar?: st
 const TOKEN_KEY = 'token'
 const USERS = 'authentication'
 
-// === CARA NGAMBIL DATA TOKEN: TIRU MASTER, BUKAN UI-NYA ===
-// Dari master Sidebar: getSession + listenForSession + parseUserFromValue + toAuthState.
-// Istilah + class: tetap WhoAsked (USERS='authentication', whoasked_auth). UI master TIDAK ditiru.
+// CARA NGAMBIL DATA TOKEN: TIRU MASTER, BUKAN UI-NYA
+// Master: getSession + listenForSession + parseUserFromValue + toAuthState
+// Istilah tetap WhoAsked. UI master TIDAK ditiru.
 function getSession() {
   if (typeof window === 'undefined') return null
   return localStorage.getItem(TOKEN_KEY)
@@ -126,9 +123,9 @@ export function CollapsedSidebar({ onExpand, onNewChat }: { onExpand?: () => voi
 }
 
 // Settings milik Sidebar: state only, meniru newchat.
-// Bukan /settings page, bukan popup, bukan panel numpang.
-// Di desktop: menutupi chatlist doank, lebar 30% layar, TANPA ArrowLeft.
-// Di smartphone: full layar, PAKAI ArrowLeft buat balik.
+// Bukan page, bukan popup, bukan panel numpang.
+// Desktop: menutupi chatlist doank, lebar 30 persen layar, TANPA ArrowLeft.
+// Smartphone: full layar, PAKAI ArrowLeft buat balik.
 export function SidebarSettings({ user, onClose }: { user: GuardUser | null; onClose?: () => void }) {
   const props = user?.props || {}
   const rows: Array<[string, string]> = [
@@ -167,7 +164,7 @@ export function SidebarSettings({ user, onClose }: { user: GuardUser | null; onC
   )
 }
 
-export function Sidebar({ onNewChat, onOpenSettings, settingsOpen, onSettingsOpenChange }: SidebarProps) {
+export function Sidebar({ onNewChat, settingsOpen, onSettingsOpenChange }: SidebarProps) {
   const router = useRouter()
   const pathname = usePathname()
   const [auth, setAuth] = useState(() => toAuthState(getSession()))
@@ -178,15 +175,15 @@ export function Sidebar({ onNewChat, onOpenSettings, settingsOpen, onSettingsOpe
   useEffect(() => { if (typeof window !== 'undefined') { ;(window as any).whoasked_auth = { token: auth.code, user: auth.user, loggedIn: auth.loggedIn }; window.dispatchEvent(new CustomEvent('whoasked-auth-changed', { detail: { token: auth.code, user: auth.user } })) } }, [auth])
 
   // Settings state (Sidebar) <> chatlist state (page) tampil bergantian.
+  // INTINYA: TIDAK ADA SLUG Settings. Settings cuma state di Sidebar, bukan route.
   // Page yang pegang chatlist state, Sidebar yang pegang Settings state.
-  // Keduanya sinkron lewat settingsOpen / onSettingsOpenChange.
+  // Keduanya sinkron lewat settingsOpen / onSettingsOpenChange. TIDAK lewat onOpenSettings yang di page itu ujungnya push ke slug.
   const isSettingsOpen = settingsOpen ?? internalSettingsOpen
   const setSettingsOpen = (v: boolean) => {
     setInternalSettingsOpen(v)
     onSettingsOpenChange?.(v)
-    if (v) onOpenSettings?.()
   }
-  // GEAR BUKA-TUTUP: tekan sekali buka, tekan lagi tutup. Bukan router.push('/settings').
+  // GEAR BUKA-TUTUP: tekan sekali buka, tekan lagi tutup. TIDAK ADA SLUG.
   const handleToggleSettings = () => setSettingsOpen(!isSettingsOpen)
   const handleCloseSettings = () => setSettingsOpen(false)
   const handleGoChat = () => { handleCloseSettings(); router.push('/') }
@@ -201,26 +198,23 @@ export function Sidebar({ onNewChat, onOpenSettings, settingsOpen, onSettingsOpe
 
   return (
     <div className="flex h-full bg-ob-base-100 text-ob-base-300 max-md:block max-md:h-auto">
-      {/* Navrail desktop: selalu keliatan, tidak ketutup Settings. */}
       <div className="flex flex-col items-center shrink-0 w-[72px] h-full py-3 bg-ob-base-100 border-r border-ob-border max-md:hidden">
         <button className={`btn btn-ghost add-size-base square ${isChat ? 'bg-ob-base-300' : ''}`} title="Chat" aria-label="Chat" onClick={handleGoChat}><Chats size={24} /></button>
         <button className={`btn btn-ghost add-size-base square ${isCall ? 'bg-ob-base-300' : ''}`} title="Call" aria-label="Call" onClick={handleGoCall}><Phone size={24} /></button>
         <button className="flex items-center justify-center size-12 rounded-full cursor-pointer text-white bg-[radial-gradient(circle_at_30%_25%,#BFE9FF_0%,#00C6FF_28%,#4248C7_62%,#15166F_100%)] shadow-[0_8px_24px_rgba(0,198,255,0.45)]" title="New chat" aria-label="New chat" onClick={onNewChat}><Brain size={28} weight="fill" /></button>
         <div className="flex-1" />
-        {/* GEAR: buka-tutup Settings state, lebar 30% layar. */}
+        {/* GEAR: buka-tutup Settings state, lebar 30 persen layar. TIDAK ADA SLUG. */}
         <button className={`btn btn-ghost add-size-base square ${isSettings ? 'bg-ob-base-300' : ''}`} title="Settings" aria-label="Settings" onClick={handleToggleSettings}><GearSix size={24} /></button>
         <button className={`size-10 rounded-full bg-ob-base-400 text-ob-base-300 flex items-center justify-center font-bold text-base mt-2 overflow-hidden shrink-0 cursor-pointer p-0`} title={auth.user?.yourname || auth.user?.username || 'Profile'} aria-label="Profile" onClick={handleAvatar}>{avatarNode}</button>
       </div>
 
-      {/* Settings state: lebar 30% layar di desktop, menutupi chatlist doank. Di HP full layar. */}
-      {/* Page yang pegang chatlist state: kalau isSettingsOpen true, page sembunyikan chatlist-nya, biar yang keliatan Settings ini doank. */}
+      {/* Settings state: lebar 30 persen layar di desktop, menutupi chatlist doank. Di HP full layar. */}
       {isSettingsOpen && (
         <div className="shrink-0 h-full w-[30vw] min-w-[280px] max-w-[420px] bg-ob-base-100 border-r border-ob-border max-md:fixed max-md:inset-0 max-md:z-[60] max-md:w-full max-md:max-w-none max-md:border-r-0">
           <SidebarSettings user={auth.user} onClose={handleCloseSettings} />
         </div>
       )}
 
-      {/* Smartphone bottomnav di page: HANYA Chat, Call, Brain. Settings + Avatar disembunyiin. Settings HP dibuka lewat dropdown Settings dotthree di page. */}
       <div className="hidden max-md:flex fixed left-0 right-0 bottom-0 z-50 items-center justify-between h-16 px-4 pb-[env(safe-area-inset-bottom)] bg-ob-base-100 border-t border-ob-border">
         <button className={`btn btn-ghost add-size-base square ${isChat ? 'bg-ob-base-300' : ''}`} aria-label="Chat" onClick={handleGoChat}><Chats size={26} /></button>
         <button className={`btn btn-ghost add-size-base square ${isCall ? 'bg-ob-base-300' : ''}`} aria-label="Call" onClick={handleGoCall}><Phone size={26} /></button>
