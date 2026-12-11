@@ -12,6 +12,7 @@ const TOKEN_KEY = 'token'
 const USERS = 'authentication'
 const THEME_KEY = 'theme'
 const LANGUAGE_KEY = 'language'
+
 function getSession() {
   if (typeof window === 'undefined') return null
   return localStorage.getItem(TOKEN_KEY)
@@ -154,7 +155,7 @@ function ShieldInner({ children }: { children: React.ReactNode }) {
     const session = getSession()
     if (!session) return
     setIsProfileLoading(true)
-    fetch(`${AUTH_URL}/auth/me`, { headers: { Authorization: `Bearer ${session}` } })
+    fetch(`${AUTH_URL}/settings`, { headers: { Authorization: `Bearer ${session}` } })
       .then(async (res) => {
         if (res.status === 401) { broadcastLogout(); setIsLoggedIn(false); return null }
         return (await res.json()) as { success: boolean; user?: UserProfile }
@@ -187,7 +188,7 @@ function ShieldInner({ children }: { children: React.ReactNode }) {
     if (!session) return
     setIsSaving(true)
     try {
-      const res = await fetch(`${AUTH_URL}/auth/me`, {
+      const res = await fetch(`${AUTH_URL}/settings`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session}` },
         body: JSON.stringify({ username: formUsername, yourname: formYourname, date_of_birth: formDob, avatar: profile?.avatar || null, header: profile?.header || null, headline: profile?.headline || null, about: profile?.about || null, socials: profile?.socials || null, location: formLocation }),
@@ -206,7 +207,7 @@ function ShieldInner({ children }: { children: React.ReactNode }) {
     )
   }
   if (isLoggedIn) {
-    if (profile && (!profile.username || !profile.yourname || !profile.date_of_birth || !profile.location)) {
+    if (!profile || (!profile.username || !profile.yourname || !profile.date_of_birth || !profile.location)) {
       return (
         <div className="fixed inset-0 bg-ob-base-100 flex items-center justify-center z-[900]">
           <div className="bg-ob-base-100 text-ob-base-300 w-full max-w-[400px] p-[18px] box-border">
