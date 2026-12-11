@@ -164,7 +164,7 @@ export function Sidebar({ onNewChat, settingsOpen, onSettingsOpenChange }: Sideb
   }, [refreshAuth])
   useEffect(() => {
     if (!auth.code || !auth.user?.id) { setProfile(null); return }
-    fetch(`${AUTH_URL}/users`, { headers: { Authorization: `Bearer ${auth.code}` } }).then(async (res) => { const data = await res.json(); return (data.users || []) as Array<{ id: string; avatar?: string | null; yourname?: string | null; username?: string | null; email?: string | null }> }).then((users) => { const found = users.find((u) => String(u.id) === String(auth.user?.id)) || users.find((u) => u.email === auth.user?.props?.email) || null; if (found) setProfile({ avatar: found.avatar || null, yourname: found.yourname || '', username: found.username || '' }) }).catch(() => {})
+    fetch(`${AUTH_URL}/users`, { headers: { Authorization: `Bearer ${auth.code}` } }).then(async (res) => { const data = await res.json() as { users?: Array<{ id: string; avatar?: string | null; yourname?: string | null; username?: string | null; email?: string | null }> }; return data.users || [] }).then((users) => { const found = users.find((u) => String(u.id) === String(auth.user?.id)) || users.find((u) => u.email === auth.user?.props?.email) || null; if (found) setProfile({ avatar: found.avatar || null, yourname: found.yourname || '', username: found.username || '' }) }).catch(() => {})
   }, [auth.code, auth.user])
   useEffect(() => {
     if (typeof window !== 'undefined') {
