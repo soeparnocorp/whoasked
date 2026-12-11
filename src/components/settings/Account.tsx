@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, Camera } from '@phosphor-icons/react'
 import UploadSquare from '../UploadSquare'
+import MediaViewer from '../MediaViewer'
 import UploadWide from '../UploadWide'
 const AUTH_URL = 'https://auth.soeparnocorp.web.id'
 type AccountUser = { id: string; email?: string | null; username?: string | null; yourname?: string | null; date_of_birth?: string | null; avatar?: string | null; header?: string | null; headline?: string | null; about?: string | null; socials?: string | null; location?: string | null; username_updated_at?: number | null }
@@ -37,6 +38,9 @@ export default function Account({ token, userId, email, onBack, onSaved }: { tok
   const [isUploading, setIsUploading] = useState(false)
   const [error, setError] = useState('')
   const [avatarFile, setAvatarFile] = useState<File | null>(null)
+  const [showAvatarPreview, setShowAvatarPreview] = useState(false)
+  const avatarPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const avatarLongPressed = useRef(false)
   const [headerFile, setHeaderFile] = useState<File | null>(null)
   const avatarInputRef = useRef<HTMLInputElement | null>(null)
   const headerInputRef = useRef<HTMLInputElement | null>(null)
@@ -87,8 +91,8 @@ export default function Account({ token, userId, email, onBack, onSaved }: { tok
       const formData = new FormData()
       formData.append('file', file)
       const res = await fetch(`${AUTH_URL}/settings/upload`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: formData })
-      const data = await res.json() as { success?: boolean; url?: string }
-      if (!res.ok || !data.success || !data.url) { setError('Failed to upload image.'); return null }
+      const data = await res.json() as { success?: boolean; url?: string; error?: string }
+      if (!res.ok || !data.success || !data.url) { setError((data as { error?: string }).error || 'Failed to upload image.'); return null }
       return data.url
     } catch { setError('Error uploading image.'); return null }
     finally { setIsUploading(false) }
@@ -119,7 +123,7 @@ export default function Account({ token, userId, email, onBack, onSaved }: { tok
             {header ? <img src={header} alt="" className="w-full h-full object-cover" /> : <div className="w-full h-full bg-ob-base-400 grid place-items-center"><Camera size={32} className="text-ob-base-100" /></div>}
             <button className="absolute right-3 bottom-3 size-9 grid place-items-center rounded-full bg-black/60 text-white" aria-label="Change cover" onClick={() => headerInputRef.current?.click()}><Camera size={18} /></button>
           </div>
-          <button className="absolute left-4 bottom-0 translate-y-1/2 size-20 rounded-full bg-ob-base-400 border-4 border-ob-base-100 overflow-hidden grid place-items-center" aria-label="Change avatar" onClick={() => avatarInputRef.current?.click()}>
+          <button className="absolute left-4 bottom-0 translate-y-1/2 size-20 rounded-full bg-ob-base-400 border-4 border-ob-base-100 overflow-hidden grid place-items-center" aria-label="Avatar" onPointerDown={() => { avatarLongPressed.current = false; avatarPressTimer.current = setTimeout(() => { avatarLongPressed.current = true; if (avatar) setShowAvatarPreview(true) }, 500) }} onPointerUp={() => { if (avatarPressTimer.current) clearTimeout(avatarPressTimer.current) }} onPointerLeave={() => { if (avatarPressTimer.current) clearTimeout(avatarPressTimer.current) }} onPointerCancel={() => { if (avatarPressTimer.current) clearTimeout(avatarPressTimer.current) }} onContextMenu={(e) => e.preventDefault()} onClick={() => { if (avatarLongPressed.current) { avatarLongPressed.current = false; return } avatarInputRef.current?.click() }}>
             {avatar ? <img src={avatar} alt={yourname || username || 'User'} className="w-full h-full object-cover" /> : <Camera size={24} className="text-ob-base-100" />}
           </button>
         </div>
@@ -174,6 +178,7 @@ export default function Account({ token, userId, email, onBack, onSaved }: { tok
           <button onClick={handleSave} disabled={disabled} className={`add-size-base w-full rounded-full font-medium ${disabled ? 'bg-ob-base-400 text-ob-base-100 cursor-not-allowed' : 'btn btn-primary'}`}>{isSaving ? 'Saving...' : 'Save Changes'}</button>
         </div>
       </div>
+      {showAvatarPreview && avatar && <MediaViewer url={avatar} type="image" onClose={() => setShowAvatarPreview(false)} />}
       {avatarFile && <UploadSquare file={avatarFile} onClose={() => setAvatarFile(null)} onSave={handleAvatarCropped} />}
       {headerFile && <UploadWide file={headerFile} onClose={() => setHeaderFile(null)} onSave={handleHeaderCropped} />}
     </div>
