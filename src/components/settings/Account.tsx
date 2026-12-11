@@ -1,4 +1,3 @@
-//
 'use client'
 
 import { useEffect, useState } from 'react'
@@ -32,7 +31,7 @@ export default function Account({ token, userId, email, onBack }: { token: strin
   useEffect(() => {
     if (!token) { setLoaded(true); return }
     fetch(`${AUTH_URL}/users`, { headers: { Authorization: `Bearer ${token}` } })
-      .then(async (res) => { const data = await res.json(); return (data.users || []) as AccountUser[] })
+      .then(async (res) => { const data = await res.json() as { users?: AccountUser[] }; return data.users || [] })
       .then((users) => {
         const found = users.find((u) => String(u.id) === String(userId)) || users.find((u) => u.email === email) || null
         if (found) {
@@ -52,7 +51,7 @@ export default function Account({ token, userId, email, onBack }: { token: strin
       .catch(() => { setError('Failed to load account.') })
       .finally(() => setLoaded(true))
   }, [token, userId, email])
-  const dirty = Boolean(initial) && (username !== initial.username || yourname !== initial.yourname || dateOfBirth !== initial.dateOfBirth || headline !== initial.headline || about !== initial.about || location !== initial.location || !socialsEqual(socials, initial.socials))
+  const dirty = initial ? (username !== initial.username || yourname !== initial.yourname || dateOfBirth !== initial.dateOfBirth || headline !== initial.headline || about !== initial.about || location !== initial.location || !socialsEqual(socials, initial.socials)) : false
   const disabled = !dirty || isSaving
   const handleSave = async () => {
     if (!token || disabled) return
