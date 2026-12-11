@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, Camera } from '@phosphor-icons/react'
+import { REGIONS } from '@/context/Regional'
 import UploadSquare from '../UploadSquare'
 import MediaViewer from '../MediaViewer'
 import UploadWide from '../UploadWide'
@@ -162,7 +163,11 @@ export default function Account({ token, userId, email, onBack, onSaved }: { tok
           </div>
           <div>
             <label className={labelClass}>Location</label>
-            <input type="text" value={location} onChange={(e) => setLocation(e.target.value)} placeholder="Location" className={fieldClass} />
+            <select value={location} onChange={(e) => setLocation(e.target.value)} className={`${fieldClass} appearance-none`}>
+              <option value="">Select Location</option>
+              {location && !REGIONS.some((r) => r.code === location) && <option value={location}>{location}</option>}
+              {REGIONS.map((r) => (<option key={r.code} value={r.code}>{r.nativeName} - {r.label}</option>))}
+            </select>
           </div>
           <div>
             <div className="text-[15px] font-medium mb-2">Social Links</div>
