@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { useRouter, usePathname } from 'next/navigation'
 import { ArrowLeft, Bell, Brain, Chats, DotsThree, GearSix, List, LockKey, Moon, PencilSimple, Phone, SignOut, Trash, Translate, User } from '@phosphor-icons/react'
 import Privacy from './settings/Privacy'
+import Account from './settings/Account'
 export type Session = { id: string; title: string }
 export type SidebarProps = { mobile?: boolean; sessions: Session[]; activeId: string; onSelect?: (id: string) => void; onNewChat?: () => void; onCollapse?: () => void; onExpand?: () => void; onOpenSettings?: () => void; onCloseMobile?: () => void; onDeleteSession?: (id: string) => void; onRenameSession?: (id: string, title: string) => void; settingsOpen?: boolean; onSettingsOpenChange?: (open: boolean) => void }
 type GuardUser = { id: string; username?: string; yourname?: string; avatar?: string | null; props?: Record<string, any> }
@@ -12,6 +13,7 @@ const TOKEN_KEY = 'token'
 const USERS = 'authentication'
 const THEME_KEY = 'theme'
 const LANGUAGE_KEY = 'language'
+const AUTH_URL = 'https://auth.soeparnocorp.web.id'
 function getSession() {
   if (typeof window === 'undefined') return null
   return localStorage.getItem(TOKEN_KEY)
@@ -91,23 +93,18 @@ export function CollapsedSidebar({ onExpand, onNewChat }: { onExpand?: () => voi
     </div>
   )
 }
-export function SidebarSettings({ auth, onClose, onRecheck, onLogout, onDeleteAccount }: { auth: AuthState; onClose?: () => void; onRecheck?: () => void; onLogout?: () => void; onDeleteAccount?: () => void }) {
+export function SidebarSettings({ auth, profile, onClose, onRecheck, onLogout, onDeleteAccount }: { auth: AuthState; profile?: { avatar?: string | null; yourname?: string; username?: string } | null; onClose?: () => void; onRecheck?: () => void; onLogout?: () => void; onDeleteAccount?: () => void }) {
   const [view, setView] = useState<'menu' | 'account' | 'privacy'>('menu')
   const user = auth.user
+  const displayAvatar = profile?.avatar ?? user?.avatar ?? null
+  const displayYourname = profile?.yourname || user?.yourname || ''
+  const displayUsername = profile?.username || user?.username || ''
   const handleBack = () => { if (view !== 'menu') { setView('menu'); return } onClose?.() }
   if (view === 'privacy') {
     return <Privacy auth={auth} onBack={handleBack} onRecheck={onRecheck} onLogout={onLogout} onDeleteAccount={onDeleteAccount} />
   }
   if (view === 'account') {
-    return (
-      <div className="flex flex-col h-full w-full bg-ob-base-100 text-ob-base-300">
-        <div className="flex items-center gap-2 px-3 py-2.5 border-b border-ob-border">
-          <button className="size-9 grid place-items-center rounded-full hover:bg-ob-base-300 shrink-0" aria-label="Back" onClick={handleBack}><ArrowLeft size={20} weight="bold" /></button>
-          <div className="text-[18px] font-bold leading-none truncate">Account</div>
-        </div>
-        <div className="flex-1 overflow-y-auto p-4 text-center text-[12px] text-ob-base-100">Account file is not added yet.</div>
-      </div>
-    )
+    return <Account token={auth.code} userId={user?.id || ''} email={user?.props?.email || user?.username || ''} onBack={handleBack} />
   }
   return (
     <div className="flex flex-col h-full w-full bg-ob-base-100 text-ob-base-300">
@@ -117,10 +114,10 @@ export function SidebarSettings({ auth, onClose, onRecheck, onLogout, onDeleteAc
       </div>
       <div className="flex-1 overflow-y-auto">
         <div className="flex items-center gap-3 px-4 py-4 border-b border-ob-border">
-          {user?.avatar ? <img src={user.avatar} alt={user.yourname || user.username || 'User'} className="size-14 rounded-full object-cover bg-ob-base-400 shrink-0" /> : <div className="size-14 rounded-full bg-ob-base-400 grid place-items-center font-bold text-xl shrink-0">{user?.yourname?.[0]?.toUpperCase() || user?.username?.[0]?.toUpperCase() || '?'}</div>}
+          {displayAvatar ? <img src={displayAvatar} alt={displayYourname || displayUsername || 'User'} className="size-14 rounded-full object-cover bg-ob-base-400 shrink-0" /> : <div className="size-14 rounded-full bg-ob-base-400 grid place-items-center font-bold text-xl shrink-0">{displayYourname?.[0]?.toUpperCase() || displayUsername?.[0]?.toUpperCase() || '?'}</div>}
           <div className="min-w-0">
-            <div className="text-[16px] font-bold truncate">{user?.yourname || '-'}</div>
-            <div className="text-[13px] text-ob-base-100 truncate">@{user?.username || '-'}</div>
+            <div className="text-[16px] font-bold truncate">{displayYourname || '-'}</div>
+            <div className="text-[13px] text-ob-base-100 truncate">@{displayUsername || '-'}</div>
           </div>
         </div>
         <button className="w-full flex items-center gap-3 px-4 py-3 text-left border-b border-ob-border hover:bg-ob-base-300" onClick={() => setView('account')}>
@@ -156,6 +153,7 @@ export function Sidebar({ onNewChat, settingsOpen, onSettingsOpenChange }: Sideb
   const pathname = usePathname()
   const [auth, setAuth] = useState<AuthState>(() => toAuthState(getSession()))
   const [internalSettingsOpen, setInternalSettingsOpen] = useState(false)
+  const [profile, setProfile] = useState<{ avatar?: string | null; yourname?: string; username?: string } | null>(null)
   const refreshAuth = useCallback(() => { setAuth(toAuthState(getSession())) }, [])
   const handleLogout = useCallback(() => { broadcastLogout(); setAuth(toAuthState(null)) }, [])
   const handleDeleteAccount = useCallback(() => { broadcastLogout(); setAuth(toAuthState(null)) }, [])
@@ -164,6 +162,10 @@ export function Sidebar({ onNewChat, settingsOpen, onSettingsOpenChange }: Sideb
     const unsub = listenForSession((value) => { setAuth(toAuthState(value || null)) })
     return unsub
   }, [refreshAuth])
+  useEffect(() => {
+    if (!auth.code || !auth.user?.id) { setProfile(null); return }
+    fetch(`${AUTH_URL}/users`, { headers: { Authorization: `Bearer ${auth.code}` } }).then(async (res) => { const data = await res.json(); return (data.users || []) as Array<{ id: string; avatar?: string | null; yourname?: string | null; username?: string | null; email?: string | null }> }).then((users) => { const found = users.find((u) => String(u.id) === String(auth.user?.id)) || users.find((u) => u.email === auth.user?.props?.email) || null; if (found) setProfile({ avatar: found.avatar || null, yourname: found.yourname || '', username: found.username || '' }) }).catch(() => {})
+  }, [auth.code, auth.user])
   useEffect(() => {
     if (typeof window !== 'undefined') {
       ;(window as any).whoasked_auth = { token: auth.code, user: auth.user, loggedIn: auth.loggedIn }
@@ -193,7 +195,7 @@ export function Sidebar({ onNewChat, settingsOpen, onSettingsOpenChange }: Sideb
       </div>
       {isSettingsOpen && (
         <div className="shrink-0 h-full w-[30vw] min-w-[280px] max-w-[420px] bg-ob-base-100 border-r border-ob-border max-md:fixed max-md:inset-0 max-md:z-[60] max-md:w-full max-md:max-w-none max-md:border-r-0">
-          <SidebarSettings auth={auth} onClose={handleCloseSettings} onRecheck={refreshAuth} onLogout={handleLogout} onDeleteAccount={handleDeleteAccount} />
+          <SidebarSettings auth={auth} profile={profile} onClose={handleCloseSettings} onRecheck={refreshAuth} onLogout={handleLogout} onDeleteAccount={handleDeleteAccount} />
         </div>
       )}
       <div className="hidden max-md:flex fixed left-0 right-0 bottom-0 z-50 items-center justify-between h-16 px-4 pb-[env(safe-area-inset-bottom)] bg-ob-base-100 border-t border-ob-border">
