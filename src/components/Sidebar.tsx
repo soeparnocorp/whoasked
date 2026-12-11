@@ -1,9 +1,8 @@
-//
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
 import { useRouter, usePathname } from 'next/navigation'
-import { ArrowLeft, Bell, Brain, Chats, DotsThree, GearSix, List, LockKey, Moon, PencilSimple, Phone, SignOut, Trash, Translate, User } from '@phosphor-icons/react'
+import { ArrowLeft, Bell, Brain, Camera, Chats, DotsThree, GearSix, List, LockKey, Moon, PencilSimple, Phone, SignOut, Trash, Translate, User } from '@phosphor-icons/react'
 import Privacy from './settings/Privacy'
 import Account from './settings/Account'
 export type Session = { id: string; title: string }
@@ -105,7 +104,7 @@ export function SidebarSettings({ auth, profile, onClose, onRecheck, onLogout, o
     return <Privacy auth={auth} onBack={handleBack} onRecheck={onRecheck} onLogout={onLogout} onDeleteAccount={onDeleteAccount} />
   }
   if (view === 'account') {
-    return <Account token={auth.code} userId={user?.id || ''} email={user?.props?.email || user?.username || ''} onBack={handleBack} />
+    return <Account token={auth.code} userId={user?.id || ''} email={user?.props?.email || user?.username || ''} onBack={handleBack} onSaved={onRecheck} />
   }
   return (
     <div className="flex flex-col h-full w-full bg-ob-base-100 text-ob-base-300">
@@ -115,7 +114,7 @@ export function SidebarSettings({ auth, profile, onClose, onRecheck, onLogout, o
       </div>
       <div className="flex-1 overflow-y-auto">
         <div className="flex items-center gap-3 px-4 py-4 border-b border-ob-border">
-          {displayAvatar ? <img src={displayAvatar} alt={displayYourname || displayUsername || 'User'} className="size-14 rounded-full object-cover bg-ob-base-400 shrink-0" /> : <div className="size-14 rounded-full bg-ob-base-400 grid place-items-center font-bold text-xl shrink-0">{displayYourname?.[0]?.toUpperCase() || displayUsername?.[0]?.toUpperCase() || '?'}</div>}
+          {displayAvatar ? <img src={displayAvatar} alt={displayYourname || displayUsername || 'User'} className="size-14 rounded-full object-cover bg-ob-base-400 shrink-0" /> : <div className="size-14 rounded-full bg-ob-base-400 grid place-items-center shrink-0"><Camera size={22} className="text-ob-base-100" /></div>}
           <div className="min-w-0">
             <div className="text-[16px] font-bold truncate">{displayYourname || '-'}</div>
             <div className="text-[13px] text-ob-base-100 truncate">@{displayUsername || '-'}</div>
